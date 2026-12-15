@@ -1,0 +1,101 @@
+# Validation — JFET Analyzer
+
+สภาพแวดล้อมที่ทดสอบ (เครื่องนี้):
+- Python 3.12.10 (`C:\Users\CCS\AppData\Local\Programs\Python\Python312\python.exe`)
+- matplotlib 3.11.2
+- OS: Windows (win32)
+
+คำสั่งรันทดสอบอัตโนมัติ:
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+ผล: `Ran 20 tests ... OK`
+
+## ตารางผลการตรวจ (J1–J6)
+
+| Case | Input | Expected | Observed (จาก CLI/ฟังก์ชัน) | PASS/FAIL |
+|---|---|---|---|---|
+| J1 ($V_{GS}=0$) | $I_{DSS}=8\text{ mA}, V_P=-4\text{ V}, V_{GS}=0\text{ V}$ | $I_D = 8.0\text{ mA}$ | `transfer_current(8,-4,0) = 8.0` / ตาราง CLI แถว `VGS=0.000` ให้ `ID=8.000 mA` | PASS |
+| J2 (Cutoff) | $I_{DSS}=8\text{ mA}, V_P=-4\text{ V}, V_{GS}=-4\text{ V}$ | $I_D = 0.0\text{ mA}$ | `transfer_current(8,-4,-4) = 0.0` / ตาราง CLI แถว `VGS=-4.000` ให้ `ID=0.000 mA` | PASS |
+| J3 (กลางช่วง) | $I_{DSS}=8\text{ mA}, V_P=-4\text{ V}, V_{GS}=-2\text{ V}$ | $I_D = 2.0\text{ mA}$ | `transfer_current(8,-4,-2) = 2.0` / ตาราง CLI แถว `VGS=-2.000` ให้ `ID=2.000 mA` | PASS |
+| J4 (Self-Bias ปกติ) | $V_{DD}=15\text{ V}, R_D=2\text{ k}\Omega, R_S=1\text{ k}\Omega, I_{DSS}=8\text{ mA}, V_P=-4\text{ V}$ | $I_{DQ}=2\text{ mA}, V_{GSQ}=-2\text{ V}, V_{DSQ}=9\text{ V},$ ผ่าน $V_{DS}\ge V_{GS}-V_P$ | `IDQ = 2.000 mA`, `VGSQ = -2.000 V`, `VDSQ = 9.000 V`, `STATUS: VALID` | PASS |
+| J5 (Warning / นอก Saturation) | เดิมแต่ $V_{DD}=6\text{ V}$ | ต้องเตือนเพราะ $V_{DS} < V_{GS}-V_P$ | `IDQ = 2.000 mA`, `VGSQ = -2.000 V`, `VDSQ = 0.000 V`, `STATUS: WARNING`, ข้อความ `VDSQ = 0.000 V < VGS - VP = 2.000 V` | PASS |
+| J6 (Input ผิดช่วง) | $V_{GS}=+1\text{ V}$ (หรือ $V_P=+4\text{ V}$) | ปฏิเสธ/แจ้ง Error ไม่คำนวณต่อ | `transfer_current(..., vgs=+1)` raise `ValueError: VGS > 0 is outside Lab 5 scope...`; CLI `--vp 4` คืน exit code 2 และพิมพ์ `ERROR: VP must be < 0 (N-channel JFET)` ทาง stderr | PASS |
+
+## การแทนค่าด้วยมือ (Manual Check)
+
+### 1) Transfer (J3)
+สมการ Shockley (ช่วง $V_P \le V_{GS} \le 0$):
+
+$$
+I_D = I_{DSS}\left(1-\frac{V_{GS}}{V_P}\right)^2 = 8\,\text{mA}\left(1-\frac{-2}{-4}\right)^2 = 8\,(1-0.5)^2 = 8\,(0.25)=2.0\,\text{mA}
+$$
+
+ตรงกับผลโปรแกรม (`2.000 mA`).
+
+### 2) Self-Bias (J4)
+จากวงจร self-bias: $V_{GS}=-I_D R_S = -I_D(1\,\text{k}\Omega)$ (หน่วย mA·kΩ = V)
+
+แทนใน Shockley:
+
+$$
+I_D = 8\left(1-\frac{-I_D}{-4}\right)^2 = 8\left(1-\frac{I_D}{4}\right)^2
+$$
+
+ให้ $x=I_D$ (mA):
+
+$$
+x = 8\left(1-\frac{x}{2}+\frac{x^2}{16}\right)=8-4x+\frac{x^2}{2}
+$$
+
+$$
+\frac{x^2}{2}-5x+8=0 \;\Rightarrow\; x^2-10x+16=0 \;\Rightarrow\; (x-2)(x-8)=0
+$$
+
+ได้ราก $I_D=8\text{ mA}$ หรือ $2\text{ mA}$
+
+- $I_D=8\text{ mA} \Rightarrow V_{GS}=-8\text{ V}$ ซึ่งอยู่นอกช่วง $[V_P,0]=[-4,0]$ (ไม่ใช่รากทางฟิสิกส์)
+- $I_D=2\text{ mA} \Rightarrow V_{GS}=-2\text{ V}$ อยู่ในช่วง $[-4,0]$ (รากที่ถูกต้อง)
+
+ดังนั้น $I_{DQ}=2\text{ mA}, V_{GSQ}=-2\text{ V}$
+
+คำนวณ $V_{DSQ}$:
+
+$$
+V_{DSQ}=V_{DD}-I_{DQ}(R_D+R_S)=15-2(2+1)=15-6=9\text{ V}
+$$
+
+ตรวจ Saturation: $V_{DSQ} \ge V_{GSQ}-V_P \;\Rightarrow\; 9 \ge (-2)-(-4)=2$ ผ่าน (VALID) — ตรงกับโปรแกรม
+
+### 3) ทำไม J5 ต้องเป็น WARNING
+ใช้รากเดียวกัน ($I_{DQ}=2\text{ mA}, V_{GSQ}=-2\text{ V}$) แต่ $V_{DD}=6\text{ V}$:
+
+$$
+V_{DSQ}=6-2(2+1)=0\text{ V}
+$$
+
+เงื่อนไข saturation ต้องการ $V_{DSQ} \ge V_{GS}-V_P = 2\text{ V}$ แต่ได้ $0\text{ V}$ จึงอยู่นอกบริเวณ saturation และผลจากสมการ Shockley ไม่น่าเชื่อถือ — โปรแกรมจึงรายงาน `STATUS: WARNING` แทนการอ้างว่าเป็น Q-point ที่ถูกต้อง
+
+## คำสั่งที่ใช้ตรวจจริง
+
+```powershell
+# ตาราง Transfer + กราฟ
+python -m src.cli --idss 8 --vp -4 --vgs-min -4 --vgs-max 0 --steps 9 --plot --out outputs/transfer_curve.png
+
+# J4: Self-bias ปกติ
+python -m src.cli --idss 8 --vp -4 --vdd 15 --rd 2 --rs 1
+
+# J5: Warning (VDS < VGS-VP)
+python -m src.cli --idss 8 --vp -4 --vdd 6 --rd 2 --rs 1
+
+# J6: input ผิด (ควร exit code 2)
+python -m src.cli --idss 8 --vp 4 --vdd 15 --rd 2 --rs 1
+```
+
+## ผลลัพธ์ที่บันทึกไว้
+
+- กราฟ: `outputs/transfer_curve.png` (แกน `VGS (V)` และ `ID (mA)`, มีจุด Q-point เมื่อคำนวณ self-bias)
+- โค้ดหลัก: `src/units.py`, `src/jfet_model.py`, `src/self_bias.py`, `src/plot.py`, `src/cli.py`
+- เทสต์: `tests/test_units.py`, `tests/test_jfet_model.py`, `tests/test_self_bias.py`, `tests/test_cli.py` (รวม 20 tests ผ่าน)
