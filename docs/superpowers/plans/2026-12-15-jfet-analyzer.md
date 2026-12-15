@@ -1,6 +1,6 @@
 # JFET Analyzer Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** สร้าง CLI/Python PoC ที่คำนวณ N-channel JFET Transfer Characteristic และ DC Self-Bias Q-point พร้อมตรวจช่วงทางฟิสิกส์และแจ้ง Warning เมื่อแบบจำลองไม่ครอบคลุม
 
@@ -45,7 +45,7 @@
   - `to_display(value: float, kind: str, units: str) -> float` — แปลงกลับสำหรับพิมพ์ผล/label
   - `validate(idss: float, vp: float, rd: float, rs: float, vdd: float) -> list[str]` — คืนข้อความ Error; `[]` หมายถึงผ่าน
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 ```python
 import unittest
@@ -67,21 +67,21 @@ class TestUnits(unittest.TestCase):
         self.assertEqual(validate(8.0, -4.0, 2.0, 1.0, 15.0), [])
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `python -m unittest tests.test_units -v`
 Expected: FAIL with `ModuleNotFoundError: No module named 'src.units'`
 
-- [ ] **Step 3: Implement `src/units.py`**
+- [x] **Step 3: Implement `src/units.py`**
 
 เขียนตาม signature ข้างต้น; `validate` ตรวจตาม Global Constraints และคืนข้อความที่มีชื่อพารามิเตอร์ (เช่น `"VP must be < 0"`) เพื่อให้ CLI พิมพ์ได้直接进入 stderr
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `python -m unittest tests.test_units -v`
 Expected: OK (6 tests)
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/__init__.py tests/__init__.py src/units.py tests/test_units.py
@@ -102,7 +102,7 @@ git commit -m "feat: add unit conversion and parameter validation"
   - `transfer_current(idss: float, vp: float, vgs: float) -> float` — คืน `ID` (mA)
   - `transfer_curve(idss: float, vp: float, vgs_min: float, vgs_max: float, steps: int) -> list[tuple[float, float]]` — คืน `[(VGS, ID), ...]` แบบรวม endpoints
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 ```python
 import unittest
@@ -125,22 +125,22 @@ class TestTransfer(unittest.TestCase):
         self.assertEqual(len(curve), 5)
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `python -m unittest tests.test_jfet_model -v`
 Expected: FAIL with `ModuleNotFoundError: No module named 'src.jfet_model'`
 
-- [ ] **Step 3: Implement `src/jfet_model.py`**
+- [x] **Step 3: Implement `src/jfet_model.py`**
 
 `transfer_current`: ถ้า `vgs > 0` → raise `ValueError("VGS > 0 is outside Lab 5 scope")`; ถ้า `vgs <= vp` → คืน `0.0`; มิเช่นนั้นใช้ `idss * (1 - vgs/vp)**2`
 `transfer_curve`: `lo = max(vgs_min, vp)`, `hi = min(vgs_max, 0.0)`; ถ้า `lo > hi` → raise `ValueError` พร้อมบอกช่วงจริง; สุ่มจุด `steps` จุดแบบ linear รวม endpoints (`steps=1` คืนจุดเดียวที่ `lo`)
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `python -m unittest tests.test_jfet_model -v`
 Expected: OK (5 tests)
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/jfet_model.py tests/test_jfet_model.py
@@ -162,7 +162,7 @@ git commit -m "feat: add JFET transfer model and curve sampling"
   - `python -m src.cli ...` — พิมพ์ตาราง `VGS (V) | ID (mA)` (หรือ A ถ้า `--units si`) และเซฟ PNG
   - `plot_transfer(curve: list[tuple[float,float]], out_path: str, current_label: str) -> None`
 
-- [ ] **Step 1: Write failing test (subprocess)**
+- [x] **Step 1: Write failing test (subprocess)**
 
 ```python
 import subprocess, sys, tempfile, os, unittest
@@ -179,22 +179,22 @@ class TestCliTransfer(unittest.TestCase):
         self.assertTrue(os.path.exists(out))
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `python -m unittest tests.test_cli -v`
 Expected: FAIL with `ModuleNotFoundError: No module named 'src.cli'`
 
-- [ ] **Step 3: Implement `src/cli.py` + `src/plot.py`**
+- [x] **Step 3: Implement `src/cli.py` + `src/plot.py`**
 
 `argparse` flags: `--idss` (default 8), `--vp` (default -4), `--vgs-min` (default = vp), `--vgs-max` (default 0), `--steps` (default 9), `--vdd` (default 15), `--rd` (default 2), `--rs` (default 1), `--units {ma,si}` (default ma), `--plot`, `--out` (default `outputs/transfer_curve.png`) · แปลง input ด้วย `to_internal`, ตรวจด้วย `validate` → ถ้าผิดพิมพ์ `ERROR: ...` ใส่ stderr แล้ว `sys.exit(2)` · พิมพ์ตารางด้วย `to_display` · `--plot` เรียก `plot_transfer` กับแกนที่ label หน่วยตาม `--units`
 
-- [ ] **Step 4: Run test and the real command**
+- [x] **Step 4: Run test and the real command**
 
 Run: `python -m unittest tests.test_cli -v` → OK (1 test)
 Run: `python -m src.cli --idss 8 --vp -4 --plot`
 Expected: ตาราง 9 แถวจาก −4 ถึง 0 V, `ID` ที่ 0 V = 8.000 mA, มีไฟล์ `outputs/transfer_curve.png` พร้อม label แกน
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/cli.py src/plot.py tests/test_cli.py outputs/transfer_curve.png
@@ -215,7 +215,7 @@ git commit -m "feat: add runnable transfer CLI with unit options and plot"
   - `solve_q_point(vdd: float, rd: float, rs: float, idss: float, vp: float) -> tuple[float, float]` — คืน `(IDQ, VGSQ)` จาก**รากทางฟิสิกส์**_only_
   - `check_operating_region(idq: float, vgsq: float, vdd: float, rd: float, rs: float, vp: float) -> dict` — คืน `{"vdsq": float, "status": "VALID"|"WARNING", "message": str}`
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 ```python
 import unittest
@@ -240,22 +240,22 @@ class TestSelfBias(unittest.TestCase):
         self.assertAlmostEqual(vgsq, 0.0, places=6)
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `python -m unittest tests.test_self_bias -v`
 Expected: FAIL with `ModuleNotFoundError: No module named 'src.self_bias'`
 
-- [ ] **Step 3: Implement `src/self_bias.py`**
+- [x] **Step 3: Implement `src/self_bias.py`**
 
 `solve_q_point`: ถ้า `rs == 0` คืน `(idss, 0.0)`; มิเช่นนั้น bisection บน `ID ∈ [0, min(idss, abs(vp)/rs)]` ของ `g(ID) = idss*(1 + ID*rs/vp)**2 - ID` จน `abs(hi-lo) < 1e-9` หรือ 100 iterations แล้วคืนจุดกึ่งกลาง; ถ้า `g` ไม่เปลี่ยนเครื่องหมายภายในช่วง → raise `ValueError("no physical root in VP <= VGS <= 0")`
 `check_operating_region`: `vdsq = vdd - idq*(rd+rs)`; ถ้า `vdsq >= vgsq - vp` → `VALID` พร้อม message ว่าง; มิเช่นนั้น `WARNING` พร้อมข้อความที่มี `"VDS"` และ `"VGS - VP"`
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `python -m unittest tests.test_self_bias -v`
 Expected: OK (4 tests)
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/self_bias.py tests/test_self_bias.py
@@ -274,7 +274,7 @@ git commit -m "feat: add self-bias solver and operating-region checker"
 - Consumes: `solve_q_point`, `check_operating_region` (Task 4), `to_display` (Task 1)
 - Produces: CLI พิมพ์ `IDQ`, `VGSQ`, `VDSQ`, `STATUS: VALID|WARNING`; invalid params → stderr + exit 2
 
-- [ ] **Step 1: Add failing tests**
+- [x] **Step 1: Add failing tests**
 
 ```python
 def test_cli_j4_valid(self):
@@ -299,22 +299,22 @@ def test_cli_rejects_positive_vp(self):
     self.assertIn("VP", r.stderr)
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `python -m unittest tests.test_cli -v`
 Expected: 2 วิธีใหม่ FAIL (ไม่มี `IDQ`/`STATUS` ใน stdout)
 
-- [ ] **Step 3: Wire solver + checker into CLI**
+- [x] **Step 3: Wire solver + checker into CLI**
 
 เรียก `solve_q_point` แล้ว `check_operating_region` หลังพิมพ์ตาราง Transfer; แปลงผลด้วย `to_display` ตาม `--units`; `WARNING` พิมพ์ลง stdout แต่ exit code ยังเป็น 0
 
-- [ ] **Step 4: Run tests and real J4/J5 commands**
+- [x] **Step 4: Run tests and real J4/J5 commands**
 
 Run: `python -m unittest tests.test_cli -v` → OK (4 tests)
 Run: `python -m src.cli --idss 8 --vp -4 --vdd 15 --rd 2 --rs 1` → `IDQ 2.000 mA / VGSQ -2.000 V / VDSQ 9.000 V / STATUS: VALID`
 Run: `python -m src.cli --idss 8 --vp -4 --vdd 6 --rd 2 --rs 1` → `VDSQ 0.000 V / STATUS: WARNING ...`
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/cli.py tests/test_cli.py
@@ -334,15 +334,15 @@ git commit -m "feat: report self-bias Q-point and saturation warning in CLI"
 - Consumes: ทุกคำสั่งจาก Task 3–5
 - Produces: หลักฐานที่อาจารย์ตรวจได้ — ตาราง J1–J6, การแทนค่าด้วยมือ, คำสั่งรันซ้ำ, Commit SHA
 
-- [ ] **Step 1: Write `docs/validation.md`**
+- [x] **Step 1: Write `docs/validation.md`**
 
 ตาราง ≥4 แถว (J1, J3, J4, J5 แนะนำ; เพิ่ม J2, J6 ได้) คอลัมน์ `Input | Expected | Observed | PASS/FAIL` · แทนค่าด้วยมือ 1 กรณี Transfer (`8(1-(-2)/(-4))^2 = 2 mA`) และ 1 กรณี Self-Bias (`ID^2 - 10ID + 16 = 0 → 8 หรือ 2; เลือก 2 เพราะ VGS=-2 อยู่ใน [-4,0]`) · อธิบายว่า J5 ผ่านไม่ได้เพราะ `VDS=0 < VGS-VP=2`
 
-- [ ] **Step 2: Write `README.md` + `requirements.txt`**
+- [x] **Step 2: Write `README.md` + `requirements.txt`**
 
 `requirements.txt`: `matplotlib` 1 บรรทัด · README: วิธี install (`python -m pip install -r requirements.txt`), คำสั่งรัน Transfer/self-bias/`--units si`, ตัวอย่าง Output, กฎหน่วย mA/kΩ/V และข้อจำกัดแบบจำลอง
 
-- [ ] **Step 3: Run full verification**
+- [x] **Step 3: Run full verification**
 
 Run: `python -m unittest discover -s tests -v`
 Expected: OK (19 tests = units 6 + model 5 + CLI 4 + self-bias 4)
@@ -350,7 +350,7 @@ Run: `python -m src.cli --idss 8 --vp -4 --plot` และ `python -m src.cli --
 Expected: กราฟมีแกน/หน่วย · J4 VALID · J5 WARNING
 Run: `git status --short`
 
-- [ ] **Step 4: Commit and record SHA**
+- [x] **Step 4: Commit and record SHA**
 
 ```bash
 git add docs/validation.md README.md requirements.txt outputs/transfer_curve.png

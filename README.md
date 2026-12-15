@@ -91,6 +91,45 @@ python -m src.cli --units si --idss 0.008 --vp -4 --vdd 15 --rd 2000 --rs 1000
 
 (`--units si` รับ $I_{DSS}$ เป็น A และ $R_D,R_S$ เป็น $\Omega$ แล้วแปลงภายในเป็น mA/kΩ/V)
 
+## DC Self-Bias — ขั้นตอนการทำงาน (Step by Step)
+
+วงจร self-bias: ขาเกตต่อกราวด์ผ่าน $R_G$ และกระแสเกต $I_G \approx 0$ ดังนั้นแรงดันตกคร่อม $R_G$ เป็น 0 V และได้
+
+$$V_{GS} = -I_D R_S$$
+
+ขั้นตอนในโปรแกรม (`src/self_bias.py` + `src/cli.py`):
+
+1. **รับค่าและตรวจสอบ** — `VDD` (V), `RD` (kΩ), `RS` (kΩ), `IDSS` (mA), `VP` (V, ต้อง `< 0`); ถ้า `IDSS <= 0`, `VP >= 0`, `RD < 0` หรือ `RS < 0` → `ERROR` ทาง stderr + exit code 2
+2. **แทนวงจรลงในสมการ Shockley** — $I_D = I_{DSS}\left(1-\frac{V_{GS}}{V_P}\right)^2$ และ $V_{GS} = -I_D R_S$ ทำให้ได้สมการกำลังสองในตัวแปร $I_D$
+3. **หารากทางฟิสิกส์** — มองหา $I_D \in [0, \min(I_{DSS}, |V_P|/R_S)]$ ที่ทำให้ $g(I_D) = I_{DSS}\left(1-\frac{-I_D R_S}{V_P}\right)^2 - I_D = 0$ ด้วย bisection; ช่วงนี้สมนัยกับ $V_P \le V_{GS} \le 0$ จึงตัดรากที่อยู่นอกช่วงทิ้งอัตโนมัติ (เช่น J4 มีสองราก 8 mA และ 2 mA → เลือก 2 mA)
+4. **คำนวณจุดทำงาน** — $I_{DQ}$ (mA), $V_{GSQ} = -I_{DQ}R_S$ (V), $V_{DSQ} = V_{DD} - I_{DQ}(R_D + R_S)$ (V)
+5. **ตรวจ Saturation** — ต้องได้ $V_{DSQ} \ge V_{GSQ} - V_P$; ถ้าผ่าน → `STATUS: VALID`; ถ้าไม่ผ่าน → `STATUS: WARNING` พร้อมข้อความบอกค่า $V_{DSQ}$ เทียบค่า $V_{GS} - V_P$ (ไม่รายงานเป็น Q-point ที่เชื่อถือได้)
+
+ตัวอย่างการแทนค่า (J4: $V_{DD}=15\text{ V}, R_D=2\text{ k}\Omega, R_S=1\text{ k}\Omega, I_{DSS}=8\text{ mA}, V_P=-4\text{ V}$):
+
+- $V_{GS} = -I_D(1) = -I_D$
+- $I_D = 8(1 - (-I_D)/(-4))^2 = 8(1 - I_D/4)^2 \Rightarrow I_D^2 - 10I_D + 16 = 0 \Rightarrow I_D = 8 \text{ หรือ } 2\text{ mA}$
+- $I_D = 8\text{ mA} \Rightarrow V_{GS} = -8\text{ V}$ (อยู่นอกช่วง $[-4,0]$ → ตัดทิ้ง), $I_D = 2\text{ mA} \Rightarrow V_{GS} = -2\text{ V}$ ✓
+- $V_{DSQ} = 15 - 2(2+1) = 9\text{ V}$; ตรวจ $9 \ge (-2)-(-4) = 2$ → `VALID`
+
+กรณี J5 เปลี่ยนเป็น $V_{DD}=6\text{ V}$: $V_{DSQ} = 6 - 6 = 0\text{ V} < 2\text{ V}$ → `WARNING`
+
+### หน่วย (สรุป)
+
+- ภายในใช้ **mA / kΩ / V** → $I_D(\text{mA}) \times R(\text{k}\Omega) = V(\text{V})$ ไม่ต้องแปลงเพิ่ม
+- `--units ma` (ค่าเริ่มต้น): `IDSS` = mA, `RD`/`RS` = kΩ, `VDD`/`VP` = V
+- `--units si`: `IDSS` = A, `RD`/`RS` = Ω (โปรแกรมแปลงเป็น mA/kΩ ตอนรับ และแปลงกลับตอนแสดงผล/กราฟ)
+
+### คำสั่งรันที่แน่นอน (Self-Bias)
+
+```powershell
+cd C:\Users\CCS\Documents\GitHub\jfet-analyzer
+python -m src.cli --idss 8 --vp -4 --vdd 15 --rd 2 --rs 1    # J4 → STATUS: VALID
+python -m src.cli --idss 8 --vp -4 --vdd 6  --rd 2 --rs 1    # J5 → STATUS: WARNING
+```
+
+(ถ้าเครื่องนี้ยังไม่รู้จักคำสั่ง `python` ให้ใช้ `& "C:\Users\CCS\AppData\Local\Programs\Python\Python312\python.exe" -m src.cli ...` แทน)
+
 ## ตัวเลือก CLI
 
 | Flag | ความหมาย | ค่าเริ่มต้น |
