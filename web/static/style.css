@@ -223,6 +223,8 @@ button:focus-visible { outline: 3px solid #8dbadd; outline-offset: 2px; }
   border-radius: 6px;
 }
 
+.chart text { font-family: "Segoe UI", Tahoma, "Noto Sans Thai", Arial, sans-serif; }
+
 .results th {
   text-align: left;
   font-weight: 600;
