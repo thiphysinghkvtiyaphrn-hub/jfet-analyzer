@@ -73,26 +73,25 @@
 
 ```mermaid
 flowchart LR
-    A["User Inputs<br/>IDSS VP VGS range<br/>VDD RD RS<br/>--units ma/si"] --> B{"Validate<br/>units and ranges<br/>VP < 0"}
-    B -- Invalid --> E["Error / reject<br/>no result shown"]
-    B -- Valid --> C["Transfer Model<br/>ID = IDSS(1 - VGS/VP)^2<br/>VP <= VGS <= 0"]
-    B -- Valid --> D["Self-Bias Solver<br/>VGS = -ID*RS<br/>physical root"]
-    C --> F["Transfer dataset + plot<br/>ID mA vs VGS V"]
-    D --> G["Self-Bias Checker<br/>VDSQ = VDD - ID(RD+RS)<br/>VDS >= VGS - VP"]
-    G --> H["Results<br/>IDQ VGSQ VDSQ<br/>Valid / Warning / Error"]
-    F --> H
-    H --> I["Student Verify<br/>J1-J6 + manual calc"]
+    A["Input<br/>IDSS, VP, VGS range<br/>VDD, RD, RS<br/>--units ma/si"] --> B{"Validation<br/>units / ranges<br/>VP < 0"}
+    B -->|"Invalid"| W["Warning / Error<br/>no result"]
+    B -->|"Valid"| T["Transfer Model<br/>ID = IDSS(1 - VGS/VP)^2<br/>VP <= VGS <= 0"]
+    B -->|"Valid"| S["Self-Bias Solver<br/>VGS = -ID*RS<br/>physical root -> IDQ, VGSQ, VDSQ"]
+    T --> P["Plot<br/>ID (mA) vs VGS (V)"]
+    S -->|"VDS >= VGS - VP"| P
+    S -->|"VDS < VGS - VP"| W
 ```
 
 **หน้าที่แต่ละโมดูล:**
 
 | โมดูล | รับ | ส่ง |
 |---|---|---|
-| Validate | ทุก Input + `--units` | ค่า mA/kΩ/V ที่แปลงแล้ว หรือ Error |
-| Transfer Model | `IDSS, VP, VGS range` | ชุดข้อมูล `(VGS, ID)` เฉพาะช่วงถูกต้อง + กราฟ |
-| Self-Bias Solver | `VDD, RD, RS, IDSS, VP` | `IDQ, VGSQ` (รากทางฟิสิกส์) |
-| Self-Bias Checker | `IDQ, VGSQ, VDD, RD, RS, VP` | `VDSQ` + สถานะ Valid/Warning |
-| Results | ผลจาก Transfer + Checker | ตาราง/กราฟพร้อมหน่วยและข้อความเตือน |
+| Input | `IDSS, VP, VGS range, VDD, RD, RS, --units` | ค่าดิบส่งเข้าตรวจสอบ |
+| Validation | ค่าจาก Input | ค่า mA/kΩ/V ที่แปลงแล้ว หรือ Warning/Error |
+| Transfer Model | `IDSS, VP, VGS range` | ชุดข้อมูล `(VGS, ID)` ในช่วง `VP <= VGS <= 0` |
+| Self-Bias Solver | `VDD, RD, RS, IDSS, VP` | `IDQ, VGSQ, VDSQ` จากรากทางฟิสิกส์ |
+| Plot | ชุดข้อมูล Transfer (+ จุด Q) | กราฟ `ID` (mA) เทียบ `VGS` (V) |
+| Warning | ผลจาก Validation / Solver | ข้อความเตือนเมื่อ input ผิดหรือแบบจำลองไม่ครอบคลุม |
 
 ## Design Decision
 
@@ -102,7 +101,7 @@ flowchart LR
 
 ## AI Review / ความครบถ้วน (Step 3–4)
 
-**ผ่าน Checklist:** FR 3 ข้อ ✅ · NFR 2 ข้อ ✅ · Acceptance Criteria 5 กรณี ✅ · I/O ครบ 6 ตัวแปร + `--units` ✅ · Out-of-Scope ✅ · Data Flow ครบ Input→Validate→Transfer/Self-Bias→Result+Warning ✅
+**ผ่าน Checklist:** FR 3 ข้อ ✅ · NFR 2 ข้อ ✅ · Acceptance Criteria 5 กรณี ✅ · I/O ครบ 6 ตัวแปร + `--units` ✅ · Out-of-Scope ✅ · Data Flow ครบ Input→Validation→Transfer/Self-Bias→Plot/Warning ✅ (6 กล่อง ตามคำสั่ง ไม่เพิ่มฟีเจอร์)
 
 **ข้อเสนอที่นักศึกษายืนยันและ AI อัปเดตแล้ว:**
 
