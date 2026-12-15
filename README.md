@@ -54,6 +54,12 @@ jfet-analyzer/
 python -m src.cli --idss 8 --vp -4 --vgs-min -4 --vgs-max 0 --steps 9 --plot --out outputs/transfer_curve.png
 ```
 
+หรือรันเฉพาะ transfer part ด้วยสคริปต์เล็ก ๆ `transfer.py` (ไม่แตะ self-bias):
+
+```powershell
+python transfer.py --idss 8 --vp -4 --vgs-min -4 --vgs-max 0 --steps 9 --out outputs/transfer_curve.png
+```
+
 ### 2) Self-bias ปกติ (J4 — VALID)
 
 ```powershell
