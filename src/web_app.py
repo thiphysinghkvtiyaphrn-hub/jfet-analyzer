@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
-from .app_core import analyze_inputs
+from .app_core import analyze_inputs, convert_input_values
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 TEMPLATE_PATH = ROOT_DIR / "web" / "templates" / "index.html"
@@ -60,6 +60,17 @@ INPUT_GROUPS = (
     ),
     ("Self-Bias Circuit", (("vdd", "VDD"), ("rd", "RD"), ("rs", "RS"))),
 )
+
+INPUT_TITLES = {
+    "idss": "Saturation drain current at VGS = 0 V",
+    "vp": "Pinch-off voltage (must be negative for an N-channel JFET)",
+    "vgs_min": "Left end of the VGS axis (more negative, e.g. -4). Leave blank to start at VP.",
+    "vgs_max": "Right end of the VGS axis (closer to 0, e.g. 0)",
+    "steps": "Number of plotted points on the transfer curve",
+    "vdd": "Drain supply voltage",
+    "rd": "Drain resistor",
+    "rs": "Source resistor (self-bias: VGS = -ID * RS)",
+}
 
 PLOT_LOCK = threading.Lock()
 _TEMPLATE_LOCK = threading.Lock()
@@ -321,14 +332,18 @@ def _render_errors(errors: list[str]) -> str:
 
 
 def _render_unit_tabs(units: str) -> str:
-    links = []
+    """Unit selector buttons; clicking one submits the form with switch_units=<target>."""
+    buttons = []
     for key, label in (("ma", "mA / kΩ / V"), ("si", "A / Ω / V")):
-        current = ' aria-current="page"' if key == units else ""
-        links.append(
-            f'<a class="mode-tab" href="/?units={key}" '
-            f'title="Load example values in {_esc(label)}"{current}>{_esc(label)}</a>'
+        active = " is-active" if key == units else ""
+        pressed = "true" if key == units else "false"
+        buttons.append(
+            f'<button type="submit" form="analyze-form" class="mode-tab{active}" '
+            f'name="switch_units" value="{key}" aria-pressed="{pressed}" '
+            f'title="Switch units; the values already entered are converted automatically">'
+            f"{_esc(label)}</button>"
         )
-    return "".join(links)
+    return "".join(buttons)
 
 
 def _render_fieldsets(values: dict[str, str], units: str) -> str:
@@ -337,10 +352,13 @@ def _render_fieldsets(values: dict[str, str], units: str) -> str:
     for legend, fields in INPUT_GROUPS:
         rows = []
         for key, label in fields:
+            placeholder = ' placeholder="VP"' if key == "vgs_min" else ""
+            title = _esc(INPUT_TITLES.get(key, ""))
             rows.append(
                 f'<tr><th scope="row"><label for="{key}">{_esc(label)}</label></th>'
                 f'<td><input id="{key}" name="{key}" type="text" inputmode="decimal" '
-                f'value="{_esc(values.get(key, ""))}" autocomplete="off"></td>'
+                f'value="{_esc(values.get(key, ""))}" autocomplete="off"{placeholder} '
+                f'title="{title}"></td>'
                 f'<td class="unit">{_esc(labels[key])}</td></tr>'
             )
         parts.append(
@@ -538,6 +556,24 @@ def _circuit_svg(values: dict[str, str], units: str) -> str:
 # Full page
 # ---------------------------------------------------------------------------
 
+def handle_post(form: dict[str, str]) -> dict[str, Any]:
+    """Process a submitted form, including a unit-system switch.
+
+    When the user clicks the other unit tab, the browser submits the current
+    values plus switch_units=<target>. IDSS / RD / RS are converted so the
+    physical values stay the same, then the analysis runs in the new units.
+    """
+    units = str(form.get("units", "ma")).strip().lower()
+    if units not in ("ma", "si"):
+        units = "ma"
+    values = {key: str(form.get(key, "")) for key in FIELD_KEYS}
+    switch_to = str(form.get("switch_units", "")).strip().lower()
+    if switch_to in ("ma", "si") and switch_to != units:
+        values = convert_input_values(values, units, switch_to)
+        units = switch_to
+    return analyze_values(values, units)
+
+
 def render_page(state: dict[str, Any]) -> str:
     """Build the complete HTML page for an analysis state."""
     units = state["units"]
@@ -624,11 +660,7 @@ class JfetRequestHandler(BaseHTTPRequestHandler):
             key: values[-1]
             for key, values in parse_qs(raw, keep_blank_values=True).items()
         }
-        units = form.get("units", "ma").strip().lower()
-        if units not in ("ma", "si"):
-            units = "ma"
-        values = {key: form.get(key, "") for key in FIELD_KEYS}
-        self._send_html(200, analyze_values(values, units))
+        self._send_html(200, handle_post(form))
 
 
 def make_server(host: str = "127.0.0.1", port: int = 5000) -> ThreadingHTTPServer:

@@ -1,6 +1,6 @@
 import unittest
 
-from src.app_core import analyze_inputs
+from src.app_core import analyze_inputs, convert_input_values
 
 
 class TestAppCore(unittest.TestCase):
@@ -47,6 +47,41 @@ class TestAppCore(unittest.TestCase):
             analyze_inputs(8, -4, 1, 2, 9, 15, 2, 1, "ma")       # no overlap with [VP, 0]
         with self.assertRaises(ValueError):
             analyze_inputs(8, -4, -4, 0, 0, 15, 2, 1, "ma")      # steps < 1
+
+
+class TestConvertInputValues(unittest.TestCase):
+    def test_ma_to_si_converts_only_current_and_resistance(self):
+        values = {
+            "idss": "8", "vp": "-4", "vgs_min": "-4", "vgs_max": "0",
+            "steps": "9", "vdd": "15", "rd": "2", "rs": "1",
+        }
+        out = convert_input_values(values, "ma", "si")
+        self.assertEqual(out["idss"], "0.008")
+        self.assertEqual(out["rd"], "2000")
+        self.assertEqual(out["rs"], "1000")
+        # volt / steps fields stay unchanged
+        for key in ("vp", "vgs_min", "vgs_max", "steps", "vdd"):
+            self.assertEqual(out[key], values[key])
+
+    def test_si_to_ma_roundtrip(self):
+        si = {
+            "idss": "0.008", "vp": "-4", "vgs_min": "-4", "vgs_max": "0",
+            "steps": "9", "vdd": "15", "rd": "2000", "rs": "1000",
+        }
+        out = convert_input_values(si, "si", "ma")
+        self.assertEqual(out["idss"], "8")
+        self.assertEqual(out["rd"], "2")
+        self.assertEqual(out["rs"], "1")
+
+    def test_non_numeric_and_same_units_pass_through(self):
+        values = {"idss": "abc", "rd": "", "rs": "1.5", "vp": "-4"}
+        out = convert_input_values(values, "ma", "si")
+        self.assertEqual(out["idss"], "abc")
+        self.assertEqual(out["rd"], "")
+        self.assertEqual(out["rs"], "1500")
+        self.assertEqual(out["vp"], "-4")
+        same = convert_input_values(values, "si", "si")
+        self.assertEqual(same, values)
 
 
 if __name__ == "__main__":

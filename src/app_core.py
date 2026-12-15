@@ -5,11 +5,57 @@ results: transfer curve, Q-point, region status, warning message and notes.
 """
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from .jfet_model import transfer_curve
 from .self_bias import check_operating_region, solve_q_point
 from .units import to_display, to_internal, validate
+
+# Editable inputs whose unit depends on the selected unit system.
+# Voltage fields (vp, vgs_min, vgs_max, vdd) and steps are unit-independent.
+UNIT_DEPENDENT_FIELDS = {
+    "idss": "current",
+    "rd": "resistance",
+    "rs": "resistance",
+}
+
+
+def convert_input_values(
+    values: dict[str, str],
+    from_units: str,
+    to_units: str,
+) -> dict[str, str]:
+    """Convert editable IDSS / RD / RS strings between unit systems ("ma" <-> "si").
+
+    Used when the user switches the unit selector so the numbers already typed
+    keep the same physical value (e.g. 8 mA -> 0.008 A, 2 kOhm -> 2000 Ohm).
+    All other fields and non-numeric strings are copied unchanged so normal
+    validation can report them.
+    """
+    from_units = str(from_units).strip().lower()
+    to_units = str(to_units).strip().lower()
+    out = {key: str(value).strip() for key, value in values.items()}
+    if (
+        from_units == to_units
+        or from_units not in ("ma", "si")
+        or to_units not in ("ma", "si")
+    ):
+        return out
+
+    for key, kind in UNIT_DEPENDENT_FIELDS.items():
+        if key not in out:
+            continue
+        try:
+            number = float(out[key])
+        except ValueError:
+            continue
+        if not math.isfinite(number):
+            continue
+        internal = to_internal(number, kind, from_units)
+        converted = to_display(internal, kind, to_units)
+        out[key] = f"{converted:.10g}"
+    return out
 
 
 def analyze_inputs(

@@ -15,7 +15,7 @@ from typing import Any
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
 from matplotlib.figure import Figure
 
-from .app_core import analyze_inputs
+from .app_core import analyze_inputs, convert_input_values
 
 DEFAULTS = {
     "idss": "8",
@@ -55,6 +55,7 @@ class JfetAnalyzerApp:
         inp.grid(row=0, column=0, sticky="ew")
 
         self.units_var = tk.StringVar(value="ma")
+        self._current_units = self.units_var.get()
         ttk.Label(inp, text="Units").grid(row=0, column=0, sticky="w", pady=2)
         units_row = ttk.Frame(inp)
         units_row.grid(row=0, column=1, sticky="w")
@@ -140,10 +141,24 @@ class JfetAnalyzerApp:
 
     # ---------------- helpers ----------------
     def _on_units_change(self) -> None:
-        si = self.units_var.get() == "si"
+        new_units = self.units_var.get()
+        old_units = self._current_units
+        switched = old_units != new_units
+        if switched:
+            converted = convert_input_values(
+                {key: self.vars[key].get() for key in ("idss", "rd", "rs")},
+                old_units,
+                new_units,
+            )
+            for key, value in converted.items():
+                self.vars[key].set(value)
+            self._current_units = new_units
+        si = new_units == "si"
         self.entry_labels["idss"].configure(text="IDSS (A)" if si else "IDSS (mA)")
         self.entry_labels["rd"].configure(text="RD (Ω)" if si else "RD (kΩ)")
         self.entry_labels["rs"].configure(text="RS (Ω)" if si else "RS (kΩ)")
+        if switched:
+            self._analyze()
 
     def _get_float(self, key: str, label: str, allow_blank: bool = False) -> float | None:
         raw = self.vars[key].get().strip()
@@ -241,6 +256,7 @@ class JfetAnalyzerApp:
 
     def _reset(self) -> None:
         self.units_var.set("ma")
+        self._current_units = "ma"
         self._on_units_change()
         for key, value in DEFAULTS.items():
             self.vars[key].set(value)

@@ -7,6 +7,7 @@ from src.web_app import (
     DEFAULT_VALUES,
     SI_VALUES,
     analyze_values,
+    handle_post,
     make_server,
     render_page,
 )
@@ -108,6 +109,57 @@ class TestWebAnalysis(unittest.TestCase):
         self.assertIsNone(state["result"])
         self.assertTrue(any("finite" in e for e in state["errors"]))
 
+    def test_unit_tabs_are_submit_buttons(self):
+        page = render_page(analyze_values(DEFAULT_VALUES, "ma"))
+        self.assertIn('form="analyze-form"', page)
+        self.assertIn('id="analyze-form"', page)
+        self.assertIn('name="switch_units" value="si"', page)
+        self.assertIn('name="switch_units" value="ma"', page)
+        self.assertIn('class="mode-tab is-active" name="switch_units" value="ma"', page)
+        self.assertIn("VGS min = left end, VGS max = right end (V). Units convert automatically.", page)
+
+    def test_handle_post_switches_ma_to_si_and_converts_values(self):
+        form = dict(DEFAULT_VALUES, units="ma", switch_units="si")
+        state = handle_post(form)
+        self.assertEqual(state["units"], "si")
+        self.assertEqual(state["errors"], [])
+        self.assertEqual(state["values"]["idss"], "0.008")
+        self.assertEqual(state["values"]["rd"], "2000")
+        self.assertEqual(state["values"]["rs"], "1000")
+        self.assertEqual(state["values"]["vdd"], "15")
+        self.assertEqual(state["values"]["vgs_min"], "-4")
+        result = state["result"]
+        self.assertAlmostEqual(result["idq_display"], 0.002, places=9)
+        self.assertAlmostEqual(result["vdsq"], 9.0, places=6)
+        self.assertEqual(result["status"], "VALID")
+        self.assertEqual(result["current_label"], "ID (A)")
+
+        page = render_page(state)
+        self.assertIn('value="0.008"', page)
+        self.assertIn('value="2000"', page)
+        self.assertIn("0.002000 A", page)
+        self.assertIn("ID (A)", page)
+
+    def test_handle_post_switches_si_to_ma(self):
+        form = dict(SI_VALUES, units="si", switch_units="ma")
+        state = handle_post(form)
+        self.assertEqual(state["units"], "ma")
+        self.assertEqual(state["values"]["idss"], "8")
+        self.assertEqual(state["values"]["rd"], "2")
+        self.assertEqual(state["values"]["rs"], "1")
+        self.assertAlmostEqual(state["result"]["idq_display"], 2.0, places=6)
+        self.assertEqual(state["result"]["current_label"], "ID (mA)")
+
+    def test_handle_post_switch_with_invalid_values_keeps_errors(self):
+        form = dict(DEFAULT_VALUES, vp="4", units="ma", switch_units="si")
+        state = handle_post(form)
+        self.assertEqual(state["units"], "si")
+        self.assertIsNone(state["result"])
+        self.assertTrue(any("VP must be < 0" in e for e in state["errors"]))
+        # valid numeric fields are still converted
+        self.assertEqual(state["values"]["idss"], "0.008")
+        self.assertEqual(state["values"]["rd"], "2000")
+
 
 class TestWebServer(unittest.TestCase):
     @classmethod
@@ -206,6 +258,39 @@ class TestWebServer(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("0.002000 A", text)
         self.assertIn("ID (A)", text)
+
+    def test_post_switch_units_button(self):
+        # Simulates clicking the "A / Ω / V" tab while defaults are in mA/kΩ/V.
+        payload = urlencode(dict(DEFAULT_VALUES, units="ma", switch_units="si"))
+        status, _, body = self._request(
+            "POST",
+            "/analyze",
+            body=payload,
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+        )
+        text = body.decode("utf-8")
+        self.assertEqual(status, 200)
+        self.assertIn("0.002000 A", text)
+        self.assertIn("ID (A)", text)
+        self.assertIn('value="0.008"', text)
+        self.assertIn('value="2000"', text)
+        self.assertIn('value="1000"', text)
+        self.assertIn("STATUS: VALID", text)
+
+    def test_post_switch_back_to_ma(self):
+        payload = urlencode(dict(SI_VALUES, units="si", switch_units="ma"))
+        status, _, body = self._request(
+            "POST",
+            "/analyze",
+            body=payload,
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+        )
+        text = body.decode("utf-8")
+        self.assertEqual(status, 200)
+        self.assertIn("2.000 mA", text)
+        self.assertIn("ID (mA)", text)
+        self.assertIn('value="8"', text)
+        self.assertIn('value="2"', text)
 
     def test_unknown_path_404(self):
         status, _, _ = self._request("GET", "/nope")

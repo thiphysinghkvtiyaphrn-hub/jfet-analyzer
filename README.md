@@ -80,7 +80,8 @@ python webapp.py --port 8080 --no-browser
 ```
 
 สิ่งที่หน้าเว็บทำ:
-- **Input Parameters (ซ้าย):** ช่อง `IDSS`, `VP`, `VGS min`, `VGS max`, `Steps`, `VDD`, `RD`, `RS` + แท็บหน่วย `mA / kΩ / V` หรือ `A / Ω / V` (แท็บ SI จะโหลดค่าตัวอย่าง `0.008 A, 2000 Ω, 1000 Ω`)
+- **Input Parameters (ซ้าย):** ช่อง `IDSS`, `VP`, `VGS min`, `VGS max`, `Steps`, `VDD`, `RD`, `RS` + แท็บหน่วย `mA / kΩ / V` หรือ `A / Ω / V`
+  - **สลับหน่วยได้ทันที:** คลิกแท็บอีกหน่วย ระบบจะแปลงค่าที่กรอกอยู่ให้อัตโนมัติ (เช่น `8 mA → 0.008 A`, `2 kΩ → 2000 Ω`, `1 kΩ → 1000 Ω`) แล้วคำนวณใหม่ทันที — แกนกราฟเปลี่ยนเป็น `ID (A)` และผลลัพธ์เป็น `0.002000 A`; คลิกกลับก็แปลงกลับเป็น `8 mA / 2 kΩ / 1 kΩ`
 - **Transfer Characteristic (กลาง):** กราฟ PNG จาก matplotlib (Agg) ฝังในหน้า พร้อมแกน `VGS (V)` / `ID (mA)` (หรือ `ID (A)` ในโหมด SI) และจุด Q-point สีส้ม + แสดงสมการ Shockley/self-bias/saturation
 - **DC Self-Bias Q-Point (ขวา):** `IDQ`, `VGSQ`, `VDSQ`, `STATUS` (badge เขียว `VALID` / เหลือง `WARNING`) + วงจร Self-Bias (SVG) ที่แสดงค่าที่กรอก
 - **แบนเนอร์สถานะ:** `STATUS: VALID — Saturation OK` (เขียว) หรือ `STATUS: WARNING — Outside saturation` (เหลือง) พร้อมเงื่อนไข `VDSQ ≥ VGSQ − VP`
@@ -93,6 +94,22 @@ python webapp.py --port 8080 --no-browser
 
 ![JFET Analyzer web app](docs/webapp_screenshot.png)
 
+### VGS min / VGS max คืออะไร?
+
+`VGS min` และ `VGS max` คือ **ขอบซ้าย–ขวาของแกน VGS ที่จะใช้วาดกราฟ Transfer Characteristic** (คนละช่องกัน):
+
+| ช่อง | ความหมาย | ตัวอย่าง |
+|---|---|---|
+| `VGS min` | ค่า VGS ต่ำสุด (อยู่ซ้ายสุดของกราฟ, ค่าลบมากกว่า) = จุดเริ่มต้นของเส้นโค้ง | `-4` |
+| `VGS max` | ค่า VGS สูงสุด (อยู่ขวาสุดของกราฟ, ใกล้ 0) = จุดสิ้นสุดของเส้นโค้ง | `0` |
+| `Steps` | จำนวนจุดข้อมูลที่พล็อตจาก `VGS min` ไป `VGS max` (รวมปลายทั้งสอง) | `9` |
+
+- กรอก **`VGS min` ที่ช่องแรก** และ **`VGS max` ที่ช่องที่สอง** — ค่าเริ่มต้น `VGS min = -4`, `VGS max = 0` วาดกราฟตั้งแต่ `-4 V` ถึง `0 V`
+- ต้องมี `VGS min ≤ VGS max` และช่วงต้องทับกับช่วงที่สมการ Shockley ใช้ได้ `[VP, 0]`; ถ้ากรอกสลับกัน (เช่น min = 0, max = -4) จะขึ้น error `no overlap with [VP, 0]`
+- ถ้าเว้น `VGS min` ว่างไว้ = เริ่มที่ `VP`; ถ้า `VGS max` เกิน `0` จะถูก clamp เป็น `0` พร้อมข้อความ `NOTE`
+- ตัวอย่าง: อยากดูเฉพาะช่วง `-3 V` ถึง `-1 V` → ใส่ `VGS min = -3`, `VGS max = -1`, `Steps = 9` (ได้ 9 จุดจาก -3 ถึง -1 V) — Q-point ยังคำนวณจาก `VDD, RD, RS` เหมือนเดิม
+- ค่า `VGS min/max` เป็นแรงดัน หน่วยเป็น **V** เสมอ ทั้งโหมด `mA / kΩ / V` และ `A / Ω / V` (โหมด SI เปลี่ยนเฉพาะ `IDSS` เป็น A และ `RD, RS` เป็น Ω)
+
 ## Desktop App (GUI) — tkinter + matplotlib
 
 เปิดแอปหน้าต่างสำหรับกรอกค่าและดูกราฟ/ผล Q-point ได้ทันที (ไม่ใช้เว็บ; ใช้ `tkinter` ที่มากับ Python ไม่ต้องติดตั้งเพิ่ม):
@@ -103,7 +120,7 @@ python app.py
 ```
 
 สิ่งที่แอปทำ:
-- ช่องกรอก: `IDSS`, `VP (V)`, `VGS min`, `VGS max`, `Steps`, `VDD (V)`, `RD`, `RS` + เลือกหน่วย `mA / kΩ / V` หรือ `A / Ω / V`
+- ช่องกรอก: `IDSS`, `VP (V)`, `VGS min`, `VGS max`, `Steps`, `VDD (V)`, `RD`, `RS` + เลือกหน่วย `mA / kΩ / V` หรือ `A / Ω / V` (เปลี่ยนหน่วยแล้วค่า `IDSS`, `RD`, `RS` ถูกแปลงอัตโนมัติและวิเคราะห์ใหม่ทันที)
 - ปุ่ม **Analyze & Plot** → วาดกราฟ `ID (mA)` vs `VGS (V)` (หรือ `ID (A)` เมื่อเลือก SI) พร้อมจุด Q-point บนแกนเดียวกัน
 - แสดง `IDQ`, `VGSQ`, `VDSQ`, `STATUS: VALID` (เขียว) หรือ `STATUS: WARNING` (แดง) + ข้อความอธิบาย
 - ปุ่ม **Save PNG…** บันทึกกราฟ และ **Reset** กลับค่าเริ่มต้น (J4: 8 mA, −4 V, 15 V, 2 kΩ, 1 kΩ)

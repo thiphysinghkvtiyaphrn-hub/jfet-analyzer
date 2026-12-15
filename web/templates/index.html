@@ -30,13 +30,13 @@
         <nav class="mode-tabs" aria-label="Unit system">
           ${unit_tabs_html}
         </nav>
-        <form method="post" action="/analyze">
+        <form id="analyze-form" method="post" action="/analyze">
           <input type="hidden" name="units" value="${units}">
           ${fieldsets_html}
           <button type="submit">Analyze &amp; Plot</button>
         </form>
         <p class="hint">
-          Converted internally to mA / kΩ / V. Leave VGS min blank to start at VP.
+          VGS min = left end, VGS max = right end (V). Units convert automatically.
         </p>
       </section>
 

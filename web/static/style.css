@@ -116,13 +116,35 @@ main { max-width: 1280px; margin: 0 auto; padding: 18px 24px 32px; }
 
 .mode-tab:hover { background: #e2edf7; }
 
-.mode-tab[aria-current="page"] {
+.mode-tab[aria-current="page"],
+.mode-tab.is-active {
   color: #fff;
   background: var(--blue);
   border-color: var(--blue);
 }
 
 .mode-tab:focus-visible { outline: 3px solid #8dbadd; outline-offset: 2px; }
+
+button.mode-tab {
+  flex: 1 1 auto;
+  width: auto;
+  margin: 0;
+  padding: 6px 10px;
+  font: 600 13px/1.3 inherit;
+  color: var(--blue);
+  background: #eef4fa;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+button.mode-tab:hover { background: #e2edf7; }
+
+button.mode-tab.is-active {
+  color: #fff;
+  background: var(--blue);
+  border-color: var(--blue);
+}
 
 .mode-label {
   margin: -6px 0 10px;

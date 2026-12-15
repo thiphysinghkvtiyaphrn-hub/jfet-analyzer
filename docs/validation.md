@@ -11,7 +11,7 @@
 python -m unittest discover -s tests -v
 ```
 
-ผล: `Ran 44 tests ... OK` (รวม tests ของ Desktop App และ Web App)
+ผล: `Ran 53 tests ... OK` (รวม tests ของ Desktop App, Web App และการแปลงหน่วยเมื่อสลับระบบหน่วย)
 
 ตรวจอิสระเทียบสมการ (ทุกเคส J1–J6 + หน่วย SI):
 
@@ -154,4 +154,4 @@ python webapp.py
 - หน้าจอ Desktop App: `docs/app_screenshot.png`
 - หน้าจอ Web App: `docs/webapp_screenshot.png` (J4: `IDQ = 2.000 mA`, `VGSQ = -2.000 V`, `VDSQ = 9.000 V`, `STATUS: VALID`)
 - โค้ดหลัก: `src/units.py`, `src/jfet_model.py`, `src/self_bias.py`, `src/plot.py`, `src/cli.py`, `transfer.py`, `src/app_core.py`, `src/gui.py`, `app.py`, `src/web_app.py`, `webapp.py`, `web/templates/index.html`, `web/static/style.css`, `verify.py`
-- เทสต์: `tests/test_units.py`, `tests/test_jfet_model.py`, `tests/test_self_bias.py`, `tests/test_cli.py`, `tests/test_transfer_script.py`, `tests/test_app_core.py`, `tests/test_web_app.py` (รวม 44 tests ผ่าน)
+- เทสต์: `tests/test_units.py`, `tests/test_jfet_model.py`, `tests/test_self_bias.py`, `tests/test_cli.py`, `tests/test_transfer_script.py`, `tests/test_app_core.py`, `tests/test_web_app.py` (รวม 53 tests ผ่าน)
