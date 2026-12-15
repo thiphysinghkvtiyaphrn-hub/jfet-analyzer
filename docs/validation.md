@@ -11,7 +11,7 @@
 python -m unittest discover -s tests -v
 ```
 
-ผล: `Ran 27 tests ... OK`
+ผล: `Ran 44 tests ... OK` (รวม tests ของ Desktop App และ Web App)
 
 ตรวจอิสระเทียบสมการ (ทุกเคส J1–J6 + หน่วย SI):
 
@@ -142,6 +142,9 @@ python verify.py
 
 # Desktop app (tkinter)
 python app.py
+
+# Web app (Python stdlib http.server + matplotlib; เปิด http://127.0.0.1:5000/)
+python webapp.py
 ```
 
 ## ผลลัพธ์ที่บันทึกไว้
@@ -149,5 +152,6 @@ python app.py
 - กราฟ Transfer (IDSS = 8 mA): `outputs/transfer_curve.png` (แกน `VGS (V)` และ `ID (mA)`)
 - กราฟ Transfer (IDSS = 4 mA — หลักฐานการเปลี่ยน IDSS ใน Step 5): `outputs/transfer_curve_idss4.png`
 - หน้าจอ Desktop App: `docs/app_screenshot.png`
-- โค้ดหลัก: `src/units.py`, `src/jfet_model.py`, `src/self_bias.py`, `src/plot.py`, `src/cli.py`, `transfer.py`, `src/app_core.py`, `src/gui.py`, `app.py`, `verify.py`
-- เทสต์: `tests/test_units.py`, `tests/test_jfet_model.py`, `tests/test_self_bias.py`, `tests/test_cli.py`, `tests/test_transfer_script.py`, `tests/test_app_core.py` (รวม 27 tests ผ่าน)
+- หน้าจอ Web App: `docs/webapp_screenshot.png` (J4: `IDQ = 2.000 mA`, `VGSQ = -2.000 V`, `VDSQ = 9.000 V`, `STATUS: VALID`)
+- โค้ดหลัก: `src/units.py`, `src/jfet_model.py`, `src/self_bias.py`, `src/plot.py`, `src/cli.py`, `transfer.py`, `src/app_core.py`, `src/gui.py`, `app.py`, `src/web_app.py`, `webapp.py`, `web/templates/index.html`, `web/static/style.css`, `verify.py`
+- เทสต์: `tests/test_units.py`, `tests/test_jfet_model.py`, `tests/test_self_bias.py`, `tests/test_cli.py`, `tests/test_transfer_script.py`, `tests/test_app_core.py`, `tests/test_web_app.py` (รวม 44 tests ผ่าน)

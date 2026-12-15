@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lab 05 · JFET Analyzer</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <div>
+        <p class="eyebrow">ENG29 2121 · Computer Programming for Electrical Engineers</p>
+        <h1>Lab 05 · JFET Analyzer</h1>
+        <p class="subtitle">N-channel JFET — Shockley transfer characteristic and DC self-bias</p>
+      </div>
+      <nav class="site-nav" aria-label="Lab pages">
+        <a href="#transfer" aria-current="page">Transfer Curve</a>
+        <a href="#qpoint">Self-Bias Q-Point</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    ${errors_html}
+
+    <div class="grid">
+      <section class="panel panel-inputs">
+        <h2>Input Parameters</h2>
+        <nav class="mode-tabs" aria-label="Unit system">
+          ${unit_tabs_html}
+        </nav>
+        <form method="post" action="/analyze">
+          <input type="hidden" name="units" value="${units}">
+          ${fieldsets_html}
+          <button type="submit">Analyze &amp; Plot</button>
+        </form>
+        <p class="hint">
+          Converted internally to mA / kΩ / V. Leave VGS min blank to start at VP.
+        </p>
+      </section>
+
+      <section class="panel panel-chart" id="transfer">
+        <h2>Transfer Characteristic</h2>
+        ${chart_html}
+        <p class="hint">${chart_hint}</p>
+        <div class="model-box">
+          <p><strong>Shockley model</strong> <span class="eq">ID = IDSS (1 − VGS / VP)²</span> for VP ≤ VGS ≤ 0</p>
+          <p><strong>Self-bias line</strong> <span class="eq">VGS = −ID · RS</span> and <span class="eq">VDS = VDD − ID (RD + RS)</span></p>
+          <p><strong>Saturation check</strong> <span class="eq">VDSQ ≥ VGSQ − VP</span></p>
+        </div>
+      </section>
+
+      <section class="panel panel-results" id="qpoint">
+        <h2>DC Self-Bias Q-Point</h2>
+        <p class="mode-label">${mode_label}</p>
+        ${results_table_html}
+        <p class="hint">Gate is tied to ground through RG (IG ≈ 0), so VGS = −ID·RS.</p>
+        <p class="subhead">Self-Bias Circuit</p>
+        ${circuit_svg}
+      </section>
+    </div>
+
+    ${status_html}
+    ${details_html}
+  </main>
+
+  <footer>ENG29 2121 · Lab 05 · Python + matplotlib backend</footer>
+</body>
+</html>

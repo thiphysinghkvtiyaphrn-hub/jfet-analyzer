@@ -129,4 +129,8 @@ Design reviewed and approved by me
 | ทางเข้าใช้งาน | `transfer.py` (Transfer only), `src/cli.py` (CLI รวม), `app.py` (Desktop GUI) | `python transfer.py ...`, `python -m src.cli ...`, `python app.py` |
 | ตรวจสอบอิสระ | `verify.py` | คำนวณค่าจากสมการใหม่ทั้งหมด (Shockley + สูตรกำลังสองปิด) เทียบกับผลโปรแกรม 13 checks |
 
-**เพิ่มหลังอนุมัติ (ตามคำขอผู้ใช้ภายหลัง):** Desktop App ด้วย `tkinter` + `matplotlib` (`app.py`, `src/gui.py`, `src/app_core.py`, ภาพหน้าจอ `docs/app_screenshot.png`) — ไม่ใช่ Web UI และยังไม่รวม AC small-signal / MOSFET / SPICE; บรรทัด Out-of-Scope เดิม ("Web UI / GUI") สะท้อนขอบเขตตอนอนุมัติ Design สำหรับ Lab 5 ก่อนมีการขอเพิ่ม GUI ภายหลัง
+**เพิ่มหลังอนุมัติ (ตามคำขอผู้ใช้ภายหลัง):**
+- **Desktop App** ด้วย `tkinter` + `matplotlib` (`app.py`, `src/gui.py`, `src/app_core.py`, ภาพหน้าจอ `docs/app_screenshot.png`)
+- **Web App** ด้วย Python Standard Library (`http.server`) + `matplotlib` Agg (`webapp.py`, `src/web_app.py`, `web/templates/index.html`, `web/static/style.css`, ภาพหน้าจอ `docs/webapp_screenshot.png`) — ไม่ต้องติดตั้ง Flask; เรียกใช้ `src/app_core.py` และโมดูลหลักเดิมทั้งหมด; มีเทสต์ `tests/test_web_app.py` ครอบคลุมทั้ง logic, การ render และ HTTP server จริง
+
+ทั้งสองส่วนยังไม่รวม AC small-signal / MOSFET / SPICE; บรรทัด Out-of-Scope เดิม ("Web UI / GUI") สะท้อนขอบเขตตอนอนุมัติ Design สำหรับ Lab 5 ก่อนมีการขอเพิ่ม GUI/Web App ภายหลัง

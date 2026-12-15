@@ -6,12 +6,15 @@
 - ตรวจเงื่อนไข Saturation และแจ้ง `WARNING` เมื่อแบบจำลองไม่ครอบคลุม
 
 โปรเจกต์นี้เริ่มจากขอบเขต Lab 5 (N-JFET) — ไม่รวม AC small-signal, MOSFET หรือ SPICE
-ต่อมามีการเพิ่ม **Desktop App (tkinter + matplotlib)** ตามคำขอ (ไม่ใช่เว็บแอป) — ดูหัวข้อ [Desktop App (GUI)](#desktop-app-gui--tkinter--matplotlib) ด้านล่าง
+ต่อมามีการเพิ่มหน้าแอปตามคำขอ:
+- **Web App (Python stdlib + matplotlib)** — ดูหัวข้อ [Web App](#web-app--python-stdlib--matplotlib)
+- **Desktop App (tkinter + matplotlib)** — ดูหัวข้อ [Desktop App (GUI)](#desktop-app-gui--tkinter--matplotlib)
 
 ## ข้อกำหนด
 
 - Python 3.10+ (ทดสอบด้วย Python 3.12.10)
 - `matplotlib` (สำหรับพล็อตกราฟ)
+- Web App ใช้เฉพาะ Standard Library (`http.server`) — **ไม่ต้องติดตั้ง Flask หรือเว็บเฟรมเวิร์กเพิ่ม**
 
 ติดตั้ง dependency:
 
@@ -23,27 +26,72 @@ python -m pip install -r requirements.txt
 
 ```text
 jfet-analyzer/
+  app.py            # Desktop app launcher (tkinter)
+  webapp.py         # Web app launcher (stdlib http.server + matplotlib)
+  transfer.py       # Transfer-only script (Step 5)
+  verify.py         # Independent equation check (13 checks)
   docs/
     ideas.md
     design.md
     validation.md
+    app_screenshot.png
+    webapp_screenshot.png
     superpowers/plans/2026-12-15-jfet-analyzer.md
+  web/
+    templates/index.html   # Web App page template
+    static/style.css       # Web App styling
   src/
     units.py        # แปลงหน่วย + ตรวจค่าพารามิเตอร์
     jfet_model.py   # สมการ Shockley และ sampling กราฟ
     self_bias.py    # solver (หาราก Q-point) + checker (saturation)
-    plot.py         # พล็อตกราฟ ID-VGS
+    plot.py         # พล็อตกราฟ ID-VGS (PNG)
     cli.py          # CLI entrypoint
+    app_core.py     # วิเคราะห์ inputs (ใช้ร่วมกันโดย GUI/Web)
+    gui.py          # Desktop app (tkinter)
+    web_app.py      # Web app (http.server + matplotlib Agg)
   tests/
     test_units.py
     test_jfet_model.py
     test_self_bias.py
     test_cli.py
+    test_app_core.py
+    test_web_app.py
+    test_transfer_script.py
   outputs/
     transfer_curve.png
+    transfer_curve_idss4.png
   requirements.txt
   README.md
 ```
+
+## Web App — Python stdlib + matplotlib
+
+หน้าเว็บแอปสำหรับกรอกค่า ดูกราฟ Transfer Characteristic และผล Q-point ในหน้าเดียว (ใช้สำหรับสาธิต/แคปส่งงาน) — ดีไซน์เดียวกับ Lab 03 BJT DC Bias Web App แต่ไม่ต้องใช้ Flask:
+
+```powershell
+cd C:\Users\CCS\Documents\GitHub\jfet-analyzer
+python webapp.py
+```
+
+เปิดเบราว์เซอร์อัตโนมัติที่ `http://127.0.0.1:5000/` (หยุดด้วย `Ctrl+C`) หรือกำหนดเอง:
+
+```powershell
+python webapp.py --port 8080 --no-browser
+```
+
+สิ่งที่หน้าเว็บทำ:
+- **Input Parameters (ซ้าย):** ช่อง `IDSS`, `VP`, `VGS min`, `VGS max`, `Steps`, `VDD`, `RD`, `RS` + แท็บหน่วย `mA / kΩ / V` หรือ `A / Ω / V` (แท็บ SI จะโหลดค่าตัวอย่าง `0.008 A, 2000 Ω, 1000 Ω`)
+- **Transfer Characteristic (กลาง):** กราฟ PNG จาก matplotlib (Agg) ฝังในหน้า พร้อมแกน `VGS (V)` / `ID (mA)` (หรือ `ID (A)` ในโหมด SI) และจุด Q-point สีส้ม + แสดงสมการ Shockley/self-bias/saturation
+- **DC Self-Bias Q-Point (ขวา):** `IDQ`, `VGSQ`, `VDSQ`, `STATUS` (badge เขียว `VALID` / เหลือง `WARNING`) + วงจร Self-Bias (SVG) ที่แสดงค่าที่กรอก
+- **แบนเนอร์สถานะ:** `STATUS: VALID — Saturation OK` (เขียว) หรือ `STATUS: WARNING — Outside saturation` (เหลือง) พร้อมเงื่อนไข `VDSQ ≥ VGSQ − VP`
+- **Calculation details:** กดเปิดดูการแทนค่า/ตรวจ saturation และตารางจุด Transfer ทั้งหมด
+- **Input ผิด** (เช่น `VP = 4`, `IDSS = abc`, ช่วง VGS ไม่ทับ `[VP, 0]`): แบนเนอร์แดง `Invalid input` บอกสาเหตุทุกข้อ, คงค่าที่กรอกไว้, ไม่มีกราฟ/ผลลัพธ์
+
+ทดสอบอัตโนมัติของ Web App: `tests/test_web_app.py` (ทดสอบทั้ง logic, การ render หน้า และ HTTP server จริง)
+
+ไฟล์ที่เกี่ยวข้อง: `webapp.py` (launcher), `src/web_app.py` (HTTP handler + render + plot PNG), `web/templates/index.html`, `web/static/style.css` — เรียกใช้ `src/app_core.py` และโมดูลหลักเดิมทั้งหมด ไม่มีการแก้ physics
+
+![JFET Analyzer web app](docs/webapp_screenshot.png)
 
 ## Desktop App (GUI) — tkinter + matplotlib
 
