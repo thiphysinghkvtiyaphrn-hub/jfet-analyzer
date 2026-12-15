@@ -5,7 +5,8 @@
 - คำนวณจุดทำงาน DC Self-Bias ($I_{DQ}, V_{GSQ}, V_{DSQ}$)
 - ตรวจเงื่อนไข Saturation และแจ้ง `WARNING` เมื่อแบบจำลองไม่ครอบคลุม
 
-โปรเจกต์นี้จัดทำตามขอบเขต Lab 5 (N-JFET) — ไม่รวม AC small-signal, MOSFET, GUI, หรือ SPICE
+โปรเจกต์นี้เริ่มจากขอบเขต Lab 5 (N-JFET) — ไม่รวม AC small-signal, MOSFET หรือ SPICE
+ต่อมามีการเพิ่ม **Desktop App (tkinter + matplotlib)** ตามคำขอ (ไม่ใช่เว็บแอป) — ดูหัวข้อ [Desktop App (GUI)](#desktop-app-gui--tkinter--matplotlib) ด้านล่าง
 
 ## ข้อกำหนด
 
@@ -43,6 +44,26 @@ jfet-analyzer/
   requirements.txt
   README.md
 ```
+
+## Desktop App (GUI) — tkinter + matplotlib
+
+เปิดแอปหน้าต่างสำหรับกรอกค่าและดูกราฟ/ผล Q-point ได้ทันที (ไม่ใช้เว็บ; ใช้ `tkinter` ที่มากับ Python ไม่ต้องติดตั้งเพิ่ม):
+
+```powershell
+cd C:\Users\CCS\Documents\GitHub\jfet-analyzer
+python app.py
+```
+
+สิ่งที่แอปทำ:
+- ช่องกรอก: `IDSS`, `VP (V)`, `VGS min`, `VGS max`, `Steps`, `VDD (V)`, `RD`, `RS` + เลือกหน่วย `mA / kΩ / V` หรือ `A / Ω / V`
+- ปุ่ม **Analyze & Plot** → วาดกราฟ `ID (mA)` vs `VGS (V)` (หรือ `ID (A)` เมื่อเลือก SI) พร้อมจุด Q-point บนแกนเดียวกัน
+- แสดง `IDQ`, `VGSQ`, `VDSQ`, `STATUS: VALID` (เขียว) หรือ `STATUS: WARNING` (แดง) + ข้อความอธิบาย
+- ปุ่ม **Save PNG…** บันทึกกราฟ และ **Reset** กลับค่าเริ่มต้น (J4: 8 mA, −4 V, 15 V, 2 kΩ, 1 kΩ)
+- ค่าผิด (เช่น `VP >= 0`, `IDSS <= 0`, ช่วง VGS ไม่ทับ `[VP, 0]`) → กล่อง Error ไม่คำนวณต่อ
+
+ไฟล์ที่เกี่ยวข้อง: `app.py` (launcher), `src/gui.py` (หน้าต่าง tkinter), `src/app_core.py` (ฟังก์ชันวิเคราะห์ที่ไม่ผูกกับ GUI), `tests/test_app_core.py`
+
+![JFET Analyzer desktop app](docs/app_screenshot.png)
 
 ## วิธีรัน
 
