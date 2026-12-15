@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lab 05 · JFET Analyzer</title>
+  <link rel="stylesheet" href="web/static/style.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <div>
+        <p class="eyebrow">ENG29 2121 · Computer Programming for Electrical Engineers</p>
+        <h1>Lab 05 · JFET Analyzer</h1>
+        <p class="subtitle">N-channel JFET — Shockley transfer characteristic and DC self-bias</p>
+      </div>
+      <nav class="site-nav" aria-label="Lab pages">
+        <a href="#transfer" aria-current="page">Transfer Curve</a>
+        <a href="#qpoint">Self-Bias Q-Point</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div id="error-slot"></div>
+
+    <div class="grid">
+      <section class="panel panel-inputs">
+        <h2>Input Parameters</h2>
+        <nav class="mode-tabs" aria-label="Unit system">
+          <button type="button" class="mode-tab is-active" data-units="ma" aria-pressed="true"
+                  title="Switch units; the values already entered are converted automatically">mA / kΩ / V</button>
+          <button type="button" class="mode-tab" data-units="si" aria-pressed="false"
+                  title="Switch units; the values already entered are converted automatically">A / Ω / V</button>
+        </nav>
+        <form id="analyze-form" novalidate>
+          <fieldset class="input-group">
+            <legend>JFET Parameters</legend>
+            <table class="inputs">
+              <tbody>
+                <tr>
+                  <th scope="row"><label for="idss">IDSS</label></th>
+                  <td><input id="idss" name="idss" type="text" inputmode="decimal" value="8" autocomplete="off"
+                             title="Saturation drain current at VGS = 0 V"></td>
+                  <td class="unit" data-unit-for="idss">mA</td>
+                </tr>
+                <tr>
+                  <th scope="row"><label for="vp">VP</label></th>
+                  <td><input id="vp" name="vp" type="text" inputmode="decimal" value="-4" autocomplete="off"
+                             title="Pinch-off voltage (must be negative for an N-channel JFET)"></td>
+                  <td class="unit" data-unit-for="vp">V</td>
+                </tr>
+              </tbody>
+            </table>
+          </fieldset>
+
+          <fieldset class="input-group">
+            <legend>Transfer Curve</legend>
+            <table class="inputs">
+              <tbody>
+                <tr>
+                  <th scope="row"><label for="vgs_min">VGS min</label></th>
+                  <td><input id="vgs_min" name="vgs_min" type="text" inputmode="decimal" value="-4" autocomplete="off"
+                             placeholder="VP" title="Left end of the VGS axis (more negative, e.g. -4). Leave blank to start at VP."></td>
+                  <td class="unit" data-unit-for="vgs_min">V</td>
+                </tr>
+                <tr>
+                  <th scope="row"><label for="vgs_max">VGS max</label></th>
+                  <td><input id="vgs_max" name="vgs_max" type="text" inputmode="decimal" value="0" autocomplete="off"
+                             title="Right end of the VGS axis (closer to 0, e.g. 0)"></td>
+                  <td class="unit" data-unit-for="vgs_max">V</td>
+                </tr>
+                <tr>
+                  <th scope="row"><label for="steps">Steps</label></th>
+                  <td><input id="steps" name="steps" type="text" inputmode="numeric" value="9" autocomplete="off"
+                             title="Number of plotted points on the transfer curve"></td>
+                  <td class="unit" data-unit-for="steps">pts</td>
+                </tr>
+              </tbody>
+            </table>
+          </fieldset>
+
+          <fieldset class="input-group">
+            <legend>Self-Bias Circuit</legend>
+            <table class="inputs">
+              <tbody>
+                <tr>
+                  <th scope="row"><label for="vdd">VDD</label></th>
+                  <td><input id="vdd" name="vdd" type="text" inputmode="decimal" value="15" autocomplete="off"
+                             title="Drain supply voltage"></td>
+                  <td class="unit" data-unit-for="vdd">V</td>
+                </tr>
+                <tr>
+                  <th scope="row"><label for="rd">RD</label></th>
+                  <td><input id="rd" name="rd" type="text" inputmode="decimal" value="2" autocomplete="off"
+                             title="Drain resistor"></td>
+                  <td class="unit" data-unit-for="rd">kΩ</td>
+                </tr>
+                <tr>
+                  <th scope="row"><label for="rs">RS</label></th>
+                  <td><input id="rs" name="rs" type="text" inputmode="decimal" value="1" autocomplete="off"
+                             title="Source resistor (self-bias: VGS = -ID * RS)"></td>
+                  <td class="unit" data-unit-for="rs">kΩ</td>
+                </tr>
+              </tbody>
+            </table>
+          </fieldset>
+
+          <button type="submit">Analyze &amp; Plot</button>
+        </form>
+        <p class="hint">
+          VGS min = left end, VGS max = right end (V). Units convert automatically.
+        </p>
+      </section>
+
+      <section class="panel panel-chart" id="transfer">
+        <h2>Transfer Characteristic</h2>
+        <div id="chart-slot"></div>
+        <noscript>
+          <div class="placeholder"><p>This web app needs JavaScript enabled to calculate and draw the transfer curve.</p></div>
+        </noscript>
+        <p class="hint" id="chart-hint"></p>
+        <div class="model-box">
+          <p><strong>Shockley model</strong> <span class="eq">ID = IDSS (1 − VGS / VP)²</span> for VP ≤ VGS ≤ 0</p>
+          <p><strong>Self-bias line</strong> <span class="eq">VGS = −ID · RS</span> and <span class="eq">VDS = VDD − ID (RD + RS)</span></p>
+          <p><strong>Saturation check</strong> <span class="eq">VDSQ ≥ VGSQ − VP</span></p>
+        </div>
+      </section>
+
+      <section class="panel panel-results" id="qpoint">
+        <h2>DC Self-Bias Q-Point</h2>
+        <p class="mode-label" id="mode-label"></p>
+        <table class="results"><tbody id="results-body"></tbody></table>
+        <p class="hint">Gate is tied to ground through RG (IG ≈ 0), so VGS = −ID·RS.</p>
+        <p class="subhead">Self-Bias Circuit</p>
+        <svg class="circuit" viewBox="0 0 320 292" role="img"
+             aria-label="N-channel JFET self-bias circuit with RD, RS and RG">
+          <!-- VDD rail -->
+          <line class="wire" x1="188" y1="26" x2="262" y2="26"/>
+          <text class="node-label" id="c-vdd" x="225" y="17" text-anchor="middle">VDD = 15 V</text>
+
+          <!-- RD : VDD to drain -->
+          <line class="wire" x1="225" y1="26" x2="225" y2="66"/>
+          <rect class="res" x="214" y="66" width="22" height="48" rx="3"/>
+          <line class="wire" x1="225" y1="114" x2="225" y2="140"/>
+          <text class="part-label" x="242" y="84">RD</text>
+          <text class="part-value" id="c-rd" x="242" y="100">2 kΩ</text>
+          <line class="wire" x1="225" y1="140" x2="192" y2="140"/>
+
+          <!-- N-channel JFET -->
+          <circle class="device" cx="185" cy="160" r="31"/>
+          <line class="wire" x1="184" y1="160" x2="58" y2="160"/>
+          <line class="channel" x1="192" y1="136" x2="192" y2="184"/>
+          <line class="wire" x1="184" y1="147" x2="184" y2="173"/>
+          <line class="wire" x1="192" y1="180" x2="225" y2="180"/>
+          <polygon class="arrow" points="192,180 201,175 201,185"/>
+          <text class="mini-label" x="72" y="150">IG ≈ 0</text>
+          <text class="part-label" x="242" y="164">Q1</text>
+          <text class="part-value" x="242" y="180">N-JFET</text>
+
+          <!-- RS : source to ground -->
+          <line class="wire" x1="225" y1="180" x2="225" y2="202"/>
+          <rect class="res" x="214" y="202" width="22" height="46" rx="3"/>
+          <line class="wire" x1="225" y1="248" x2="225" y2="272"/>
+          <text class="part-label" x="242" y="222">RS</text>
+          <text class="part-value" id="c-rs" x="242" y="238">1 kΩ</text>
+          <line class="gnd" x1="207" y1="272" x2="243" y2="272"/>
+          <line class="gnd" x1="215" y1="278" x2="235" y2="278"/>
+          <line class="gnd" x1="221" y1="284" x2="229" y2="284"/>
+
+          <!-- RG : gate to ground -->
+          <line class="wire" x1="58" y1="160" x2="58" y2="176"/>
+          <rect class="res" x="47" y="176" width="22" height="38" rx="3"/>
+          <line class="wire" x1="58" y1="214" x2="58" y2="272"/>
+          <text class="part-label" x="10" y="191">RG</text>
+          <text class="part-value" x="10" y="207">1 MΩ</text>
+          <line class="gnd" x1="40" y1="272" x2="76" y2="272"/>
+          <line class="gnd" x1="48" y1="278" x2="68" y2="278"/>
+          <line class="gnd" x1="54" y1="284" x2="62" y2="284"/>
+        </svg>
+      </section>
+    </div>
+
+    <div id="status-slot"></div>
+    <div id="details-slot"></div>
+  </main>
+
+  <footer>ENG29 2121 · Lab 05 · JavaScript + SVG (static web app)</footer>
+  <script src="web/static/app.js" defer></script>
+</body>
+</html>
