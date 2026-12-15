@@ -167,4 +167,12 @@ python -m src.cli --idss 8 --vp -4 --vdd 6  --rd 2 --rs 1    # J5 → STATUS: WA
 python -m unittest discover -s tests -v
 ```
 
+ตรวจผลที่โปรแกรมคำนวณเทียบกับสมการโดยตรง (ทุกเคส J1–J6 + หน่วย SI) ด้วยสคริปต์ `verify.py`:
+
+```powershell
+python verify.py
+```
+
+ผลที่คาดหวัง: `Total: 13 checks | PASS: 13 | FAIL: 0` → `RESULT: ALL CHECKS PASSED` (exit code 0) — สคริปต์คำนวณค่าคาดหวังเองจากสมการ Shockley และสูตรกำลังสองปิด (ไม่ใช้ solver/bisection เดียวกับโปรแกรม) แล้วเทียบกับผลจริงรวมถึงเรียก CLI จริง
+
 ดูหลักฐานการตรวจและการแทนค่าด้วยมือใน [`docs/validation.md`](docs/validation.md)
