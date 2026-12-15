@@ -403,8 +403,17 @@
   }
 
   function fmtTick(value, step) {
-    if (step < 1) return Number(value).toFixed(1);
-    return formatG(value);
+    if (step >= 1) return formatG(value);
+    // Pick the decimal places needed to show the tick step exactly
+    // (e.g. step 0.5 -> 1 dp, 0.25 -> 2 dp, 0.002 -> 3 dp).
+    var decimals = 0;
+    while (
+      decimals < 6 &&
+      Math.abs(step * Math.pow(10, decimals) - Math.round(step * Math.pow(10, decimals))) > 1e-6
+    ) {
+      decimals++;
+    }
+    return Number(value).toFixed(decimals);
   }
 
   function buildChartSVG(r) {
