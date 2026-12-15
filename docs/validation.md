@@ -11,7 +11,15 @@
 python -m unittest discover -s tests -v
 ```
 
-ผล: `Ran 20 tests ... OK`
+ผล: `Ran 27 tests ... OK`
+
+ตรวจอิสระเทียบสมการ (ทุกเคส J1–J6 + หน่วย SI):
+
+```powershell
+python verify.py
+```
+
+ผล: `Total: 13 checks | PASS: 13 | FAIL: 0` → `RESULT: ALL CHECKS PASSED`
 
 ## ตารางผลการตรวจ (J1–J6)
 
@@ -78,10 +86,46 @@ $$
 
 เงื่อนไข saturation ต้องการ $V_{DSQ} \ge V_{GS}-V_P = 2\text{ V}$ แต่ได้ $0\text{ V}$ จึงอยู่นอกบริเวณ saturation และผลจากสมการ Shockley ไม่น่าเชื่อถือ — โปรแกรมจึงรายงาน `STATUS: WARNING` แทนการอ้างว่าเป็น Q-point ที่ถูกต้อง
 
+### 4) Step 5 — เปลี่ยน IDSS แล้วกราฟเปลี่ยนจริง
+
+รัน transfer-only ด้วย `IDSS = 8 mA, VP = -4 V` (ค่าเริ่มต้น) แล้วเปลี่ยนเป็น `IDSS = 4 mA` โดยคง `VP = -4 V` และช่วง `[-4, 0] V` (9 จุด) เท่าเดิม:
+
+| VGS (V) | ID (mA) เมื่อ IDSS = 8 mA | ID (mA) เมื่อ IDSS = 4 mA |
+|---|---|---|
+| -4.0 | 0.000 | 0.000 |
+| -3.0 | 0.500 | 0.250 |
+| -2.0 | 2.000 | 1.000 |
+| -1.0 | 4.500 | 2.250 |
+| 0.0 | 8.000 | 4.000 |
+
+- `IDSS = 8 mA` → กราฟ `outputs/transfer_curve.png` (จุด `VGS=0` ให้ `ID=8.000 mA`)
+- `IDSS = 4 mA` → กราฟ `outputs/transfer_curve_idss4.png` (จุด `VGS=0` ให้ `ID=4.000 mA`; ค่า ID ทุกจุดเป็นครึ่งหนึ่งของกราฟเดิมตามสมการ Shockley — กราฟเปลี่ยนจริง)
+
+ผลรันจริง (IDSS = 4 mA):
+
+```text
+ VGS (V) |  ID (mA)
+---------------------
+  -4.000 |    0.000
+  -3.500 |    0.062
+  -3.000 |    0.250
+  -2.500 |    0.562
+  -2.000 |    1.000
+  -1.500 |    1.562
+  -1.000 |    2.250
+  -0.500 |    3.062
+   0.000 |    4.000
+Plot saved: outputs/transfer_curve_idss4.png
+```
+
 ## คำสั่งที่ใช้ตรวจจริง
 
 ```powershell
-# ตาราง Transfer + กราฟ
+# Transfer-only (Step 5) — IDSS = 8 mA และเปลี่ยนเป็น 4 mA
+python transfer.py --idss 8 --vp -4 --vgs-min -4 --vgs-max 0 --steps 9 --out outputs/transfer_curve.png
+python transfer.py --idss 4 --vp -4 --vgs-min -4 --vgs-max 0 --steps 9 --out outputs/transfer_curve_idss4.png
+
+# ตาราง Transfer + กราฟ (CLI รวม self-bias)
 python -m src.cli --idss 8 --vp -4 --vgs-min -4 --vgs-max 0 --steps 9 --plot --out outputs/transfer_curve.png
 
 # J4: Self-bias ปกติ
@@ -92,10 +136,18 @@ python -m src.cli --idss 8 --vp -4 --vdd 6 --rd 2 --rs 1
 
 # J6: input ผิด (ควร exit code 2)
 python -m src.cli --idss 8 --vp 4 --vdd 15 --rd 2 --rs 1
+
+# ตรวจอิสระทุกเคสเทียบสมการ
+python verify.py
+
+# Desktop app (tkinter)
+python app.py
 ```
 
 ## ผลลัพธ์ที่บันทึกไว้
 
-- กราฟ: `outputs/transfer_curve.png` (แกน `VGS (V)` และ `ID (mA)`, มีจุด Q-point เมื่อคำนวณ self-bias)
-- โค้ดหลัก: `src/units.py`, `src/jfet_model.py`, `src/self_bias.py`, `src/plot.py`, `src/cli.py`
-- เทสต์: `tests/test_units.py`, `tests/test_jfet_model.py`, `tests/test_self_bias.py`, `tests/test_cli.py` (รวม 20 tests ผ่าน)
+- กราฟ Transfer (IDSS = 8 mA): `outputs/transfer_curve.png` (แกน `VGS (V)` และ `ID (mA)`)
+- กราฟ Transfer (IDSS = 4 mA — หลักฐานการเปลี่ยน IDSS ใน Step 5): `outputs/transfer_curve_idss4.png`
+- หน้าจอ Desktop App: `docs/app_screenshot.png`
+- โค้ดหลัก: `src/units.py`, `src/jfet_model.py`, `src/self_bias.py`, `src/plot.py`, `src/cli.py`, `transfer.py`, `src/app_core.py`, `src/gui.py`, `app.py`, `verify.py`
+- เทสต์: `tests/test_units.py`, `tests/test_jfet_model.py`, `tests/test_self_bias.py`, `tests/test_cli.py`, `tests/test_transfer_script.py`, `tests/test_app_core.py` (รวม 27 tests ผ่าน)

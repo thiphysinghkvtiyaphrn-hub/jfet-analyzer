@@ -112,3 +112,21 @@ Design reviewed and approved by me
 2. AC-03 ระบุตัวเลขอ้างอิง $I_D = 2.0\text{ mA}$ ✅
 3. เพิ่มกฎช่วงกราฟ (แบบ A: เฉพาะ $[V_P,0]$, clamp/error, cutoff/invalid อยู่ในตาราง) ลงใน Output Contract ✅
 4. แยก FR-02 (solver) กับ FR-03 (checker) ตามที่นักศึกษาเลือกแบบ A ✅ (เพิ่ม $V_P$ เข้า Input ของ checker เพื่อให้ตรวจ $V_{GS}-V_P$ ได้ — แก้ไขเล็กน้อยจากคำแนะนำเดิมของ AI)
+
+---
+
+## Addendum หลังอนุมัติ Design (สถานะไฟล์จริงหลัง Step 5–8)
+
+ส่วนนี้เพิ่มเพื่อให้ Diagram/โมดูลในเอกสารตรงกับไฟล์ที่ส่งจริง โดยไม่แก้ข้อกำหนดที่อนุมัติไว้ด้านบน:
+
+| โมดูลใน Diagram | ไฟล์จริง | หน้าที่ / ฟังก์ชันหลัก |
+|---|---|---|
+| Input + Validation | `src/units.py`, `src/cli.py`, `src/app_core.py`, `src/gui.py` | `to_internal`, `to_display`, `validate`; รับค่าและแปลงหน่วย mA/kΩ/V |
+| Transfer Model | `src/jfet_model.py` | `transfer_current(idss, vp, vgs) -> ID`, `transfer_curve(idss, vp, vgs_min, vgs_max, steps) -> [(VGS, ID)]` |
+| Self-Bias Solver | `src/self_bias.py` | `solve_q_point(vdd, rd, rs, idss, vp) -> (IDQ, VGSQ)` (bisection, รากในช่วง `VP <= VGS <= 0`) |
+| Region Check / Warning | `src/self_bias.py` | `check_operating_region(...) -> {"vdsq", "status", "message"}`; `VALID` หรือ `WARNING` |
+| Plot | `src/plot.py` | `plot_transfer(curve, out_path, ...)` กราฟ `ID (mA)` vs `VGS (V)` |
+| ทางเข้าใช้งาน | `transfer.py` (Transfer only), `src/cli.py` (CLI รวม), `app.py` (Desktop GUI) | `python transfer.py ...`, `python -m src.cli ...`, `python app.py` |
+| ตรวจสอบอิสระ | `verify.py` | คำนวณค่าจากสมการใหม่ทั้งหมด (Shockley + สูตรกำลังสองปิด) เทียบกับผลโปรแกรม 13 checks |
+
+**เพิ่มหลังอนุมัติ (ตามคำขอผู้ใช้ภายหลัง):** Desktop App ด้วย `tkinter` + `matplotlib` (`app.py`, `src/gui.py`, `src/app_core.py`, ภาพหน้าจอ `docs/app_screenshot.png`) — ไม่ใช่ Web UI และยังไม่รวม AC small-signal / MOSFET / SPICE; บรรทัด Out-of-Scope เดิม ("Web UI / GUI") สะท้อนขอบเขตตอนอนุมัติ Design สำหรับ Lab 5 ก่อนมีการขอเพิ่ม GUI ภายหลัง

@@ -197,3 +197,11 @@ python verify.py
 ผลที่คาดหวัง: `Total: 13 checks | PASS: 13 | FAIL: 0` → `RESULT: ALL CHECKS PASSED` (exit code 0) — สคริปต์คำนวณค่าคาดหวังเองจากสมการ Shockley และสูตรกำลังสองปิด (ไม่ใช้ solver/bisection เดียวกับโปรแกรม) แล้วเทียบกับผลจริงรวมถึงเรียก CLI จริง
 
 ดูหลักฐานการตรวจและการแทนค่าด้วยมือใน [`docs/validation.md`](docs/validation.md)
+
+## คำถามทบทวนก่อนส่ง (Self-review)
+
+1. **อะไรที่คิดเองก่อนใช้ AI?** — แนวคิดและขอบเขตใน `docs/ideas.md` หัวข้อ Before AI (ผู้ใช้, ปัญหา, Inputs/Outputs, ข้อจำกัดวงจร) และ My Scope; AI ช่วย review และสร้างโค้ดตาม Design ที่อนุมัติแล้ว
+2. **ฟังก์ชัน Python ใดรับพารามิเตอร์ JFET และคืนอะไร?** — `transfer_current(idss, vp, vgs) -> ID (mA)`; `transfer_curve(idss, vp, vgs_min, vgs_max, steps) -> [(VGS, ID), ...]`; `solve_q_point(vdd, rd, rs, idss, vp) -> (IDQ, VGSQ)`; `check_operating_region(...) -> {"vdsq", "status", "message"}`
+3. **ทำไมใช้สมการ Shockley ไม่ได้ในทุกสภาวะ?** — ใช้ได้เฉพาะช่วง `VP <= VGS <= 0` และเมื่อ `VDS >= VGS - VP` (Saturation); ถ้า `VDS` ต่ำกว่านั้นเป็น Ohmic, ถ้า `VGS > 0` เป็น forward gate bias → นอกขอบเขต (J5 ได้ WARNING, J6 ถูก reject)
+4. **รู้ได้อย่างไรว่าคำตอบ Self-Bias เป็น Physical Root?** — แทน `VGS = -ID*RS` ใน Shockley แล้วแก้สมการ; รากต้องให้ `VP <= VGS <= 0` เช่น J4 มีราก 8 mA (`VGS=-8 V` นอกช่วง → ตัด) และ 2 mA (`VGS=-2 V` อยู่ในช่วง → เลือก)
+5. **Acceptance Criteria ข้อไหนตรวจได้จากหลักฐานใด?** — AC-01/02/03 → `tests/test_jfet_model.py` + ตาราง J1–J3 ใน `docs/validation.md`; AC-04 → `tests/test_self_bias.py`, `tests/test_cli.py` + J4; AC-05 → J5 (`STATUS: WARNING`) + J6 (input ผิด); สรุปอิสระใน `verify.py` (13/13 PASS)
