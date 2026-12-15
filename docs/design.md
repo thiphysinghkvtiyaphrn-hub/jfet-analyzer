@@ -132,5 +132,6 @@ Design reviewed and approved by me
 **เพิ่มหลังอนุมัติ (ตามคำขอผู้ใช้ภายหลัง):**
 - **Desktop App** ด้วย `tkinter` + `matplotlib` (`app.py`, `src/gui.py`, `src/app_core.py`, ภาพหน้าจอ `docs/app_screenshot.png`)
 - **Web App** ด้วย Python Standard Library (`http.server`) + `matplotlib` Agg (`webapp.py`, `src/web_app.py`, `web/templates/index.html`, `web/static/style.css`, ภาพหน้าจอ `docs/webapp_screenshot.png`) — ไม่ต้องติดตั้ง Flask; เรียกใช้ `src/app_core.py` และโมดูลหลักเดิมทั้งหมด; มีเทสต์ `tests/test_web_app.py` ครอบคลุมทั้ง logic, การ render และ HTTP server จริง
+- **Static Web App** ด้วย HTML + CSS + JavaScript ล้วน (`index.html`, `web/static/app.js`, `web/static/style.css`, ภาพหน้าจอ `docs/webapp_static_screenshot.png`, workflow `.github/workflows/pages.yml`) — เปิด `index.html` ได้ทันทีหรือ deploy บน GitHub Pages; คำนวณ Shockley transfer, self-bias bisection solver และ saturation check ในเบราว์เซอร์ด้วยสูตร/เงื่อนไขเดียวกับ `src/jfet_model.py`, `src/self_bias.py`, `src/web_app.py` (ตรวจความตรงกันด้วยการรันเคส J4/J5/J6 + กรณีขอบเขตเทียบกับฝั่ง Python แล้ว); มีเทสต์โครงสร้างที่ `tests/test_static_web.py`
 
-ทั้งสองส่วนยังไม่รวม AC small-signal / MOSFET / SPICE; บรรทัด Out-of-Scope เดิม ("Web UI / GUI") สะท้อนขอบเขตตอนอนุมัติ Design สำหรับ Lab 5 ก่อนมีการขอเพิ่ม GUI/Web App ภายหลัง
+ทั้งสามส่วนยังไม่รวม AC small-signal / MOSFET / SPICE; บรรทัด Out-of-Scope เดิม ("Web UI / GUI") สะท้อนขอบเขตตอนอนุมัติ Design สำหรับ Lab 5 ก่อนมีการขอเพิ่ม GUI/Web App ภายหลัง

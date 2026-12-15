@@ -11,7 +11,7 @@
 python -m unittest discover -s tests -v
 ```
 
-ผล: `Ran 53 tests ... OK` (รวม tests ของ Desktop App, Web App และการแปลงหน่วยเมื่อสลับระบบหน่วย)
+ผล: `Ran 62 tests ... OK` (รวม tests ของ Desktop App, Web App (Python), Static Web App (HTML/JS) และการแปลงหน่วยเมื่อสลับระบบหน่วย)
 
 ตรวจอิสระเทียบสมการ (ทุกเคส J1–J6 + หน่วย SI):
 
@@ -145,13 +145,36 @@ python app.py
 
 # Web app (Python stdlib http.server + matplotlib; เปิด http://127.0.0.1:5000/)
 python webapp.py
+
+# Static web app (HTML/CSS/JS) — เปิด index.html ตรงๆ หรือ
+python -m http.server 8000     # แล้วเปิด http://127.0.0.1:8000/
 ```
+
+## Static Web App (JavaScript) — ผลตรวจเทียบกับฝั่ง Python
+
+รันในเบราว์เซอร์จริง (Chrome/Edge เปิด `index.html` ทั้งผ่าน `http://` และ `file://`) เทียบค่าและข้อความกับ `src/web_app.py`:
+
+| กรณี | ผลใน Static Web App | ตรงกับฝั่ง Python |
+|---|---|---|
+| J4 ค่าเริ่มต้น `8 mA, −4 V, 15 V, 2 kΩ, 1 kΩ` | `IDQ = 2.000 mA`, `VGSQ = -2.000 V`, `VDSQ = 9.000 V`, `STATUS: VALID` | ตรง |
+| J5 `VDD = 6 V` | `IDQ = 2.000 mA`, `VDSQ = 0.000 V`, `STATUS: WARNING` + ข้อความ `Q-point is outside saturation: VDSQ = 0.000 V < VGS - VP = 2.000 V...` | ตรง |
+| J6 `VP = 4` | แบนเนอร์แดง `VP must be < 0 (N-channel JFET)`, ผลเป็น `—`, ไม่มีกราฟ | ตรง |
+| สลับหน่วยเป็น `A / Ω / V` (คลิกจริง) | `IDSS = 0.008`, `RD = 2000`, `RS = 1000`, `IDQ = 0.002000 A`, แกน `ID (A)`, `STATUS: VALID`; คลิกกลับได้ `8 / 2 / 1` และ `2.000 mA` | ตรง |
+| `VGS min = ""` | เริ่มที่ `VP = -4 V` (5 จุด) | ตรง |
+| `VGS min = -6, VGS max = 2` | clamp เป็น `[-4, 0]` + `NOTE: VGS range clamped to [-4, 0] V (valid range is [VP, 0])` | ตรง |
+| ช่วงไม่ทับ `[VP, 0]` (`1..2`, `0..-4`) | error `VGS range [...] has no overlap with [VP, 0] = [-4, 0]` | ตรง |
+| `Steps` ผิด (`1.5`, `0`, `abc`, `3000`) | `Steps must be an integer...`, `Steps must be >= 1`, `Steps must be <= 2001` | ตรง |
+| ค่าไม่ใช่ตัวเลข/ไม่ finite (`abc`, `nan`, `Infinity`, `1e999`, ช่องว่าง) | `... must be a number`, `... must be a finite number`, `... is required` | ตรง |
+| `RS = 0`, `RD = -1` | `RS = 0` → `IDQ = 8 mA, VDSQ = -1 V, WARNING`; `RD = -1` → `RD must be >= 0` | ตรง |
+| `Steps = 1`, `VGS ∈ [-3, -1]` | เส้นโค้ง 1 จุด → `VALID`, `IDQ = 2.000 mA` | ตรง |
+| เปิดผ่าน `file://` (ไม่ใช้ server) | หน้าเว็บ/กราฟ/การคำนวณทำงานครบ | — |
 
 ## ผลลัพธ์ที่บันทึกไว้
 
 - กราฟ Transfer (IDSS = 8 mA): `outputs/transfer_curve.png` (แกน `VGS (V)` และ `ID (mA)`)
 - กราฟ Transfer (IDSS = 4 mA — หลักฐานการเปลี่ยน IDSS ใน Step 5): `outputs/transfer_curve_idss4.png`
 - หน้าจอ Desktop App: `docs/app_screenshot.png`
-- หน้าจอ Web App: `docs/webapp_screenshot.png` (J4: `IDQ = 2.000 mA`, `VGSQ = -2.000 V`, `VDSQ = 9.000 V`, `STATUS: VALID`)
-- โค้ดหลัก: `src/units.py`, `src/jfet_model.py`, `src/self_bias.py`, `src/plot.py`, `src/cli.py`, `transfer.py`, `src/app_core.py`, `src/gui.py`, `app.py`, `src/web_app.py`, `webapp.py`, `web/templates/index.html`, `web/static/style.css`, `verify.py`
-- เทสต์: `tests/test_units.py`, `tests/test_jfet_model.py`, `tests/test_self_bias.py`, `tests/test_cli.py`, `tests/test_transfer_script.py`, `tests/test_app_core.py`, `tests/test_web_app.py` (รวม 53 tests ผ่าน)
+- หน้าจอ Web App (Python server): `docs/webapp_screenshot.png` (J4: `IDQ = 2.000 mA`, `VGSQ = -2.000 V`, `VDSQ = 9.000 V`, `STATUS: VALID`)
+- หน้าจอ Static Web App (HTML/JS, พร้อมขึ้น GitHub Pages): `docs/webapp_static_screenshot.png` (J4, กราฟ SVG, 1440×1000)
+- โค้ดหลัก: `src/units.py`, `src/jfet_model.py`, `src/self_bias.py`, `src/plot.py`, `src/cli.py`, `transfer.py`, `src/app_core.py`, `src/gui.py`, `app.py`, `src/web_app.py`, `webapp.py`, `web/templates/index.html`, `index.html`, `web/static/style.css`, `web/static/app.js`, `.github/workflows/pages.yml`, `verify.py`
+- เทสต์: `tests/test_units.py`, `tests/test_jfet_model.py`, `tests/test_self_bias.py`, `tests/test_cli.py`, `tests/test_transfer_script.py`, `tests/test_app_core.py`, `tests/test_web_app.py`, `tests/test_static_web.py` (รวม 62 tests ผ่าน)

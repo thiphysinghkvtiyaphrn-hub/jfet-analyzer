@@ -7,14 +7,16 @@
 
 โปรเจกต์นี้เริ่มจากขอบเขต Lab 5 (N-JFET) — ไม่รวม AC small-signal, MOSFET หรือ SPICE
 ต่อมามีการเพิ่มหน้าแอปตามคำขอ:
+- **Static Web App (HTML + CSS + JavaScript)** — เปิดได้ทันทีไม่ต้องรันเซิร์ฟเวอร์ และพร้อม deploy บน GitHub Pages — ดูหัวข้อ [Static Web App](#static-web-app--html--css--javascript)
 - **Web App (Python stdlib + matplotlib)** — ดูหัวข้อ [Web App](#web-app--python-stdlib--matplotlib)
 - **Desktop App (tkinter + matplotlib)** — ดูหัวข้อ [Desktop App (GUI)](#desktop-app-gui--tkinter--matplotlib)
 
 ## ข้อกำหนด
 
 - Python 3.10+ (ทดสอบด้วย Python 3.12.10)
-- `matplotlib` (สำหรับพล็อตกราฟ)
-- Web App ใช้เฉพาะ Standard Library (`http.server`) — **ไม่ต้องติดตั้ง Flask หรือเว็บเฟรมเวิร์กเพิ่ม**
+- `matplotlib` (สำหรับพล็อตกราฟของ CLI / Desktop / Python Web App)
+- **Static Web App** ใช้แค่เว็บเบราว์เซอร์ — ไม่ต้องใช้ Python, Flask หรือติดตั้งอะไรเพิ่ม และไม่ต้องต่ออินเทอร์เน็ต
+- Web App (Python server) ใช้เฉพาะ Standard Library (`http.server`) — **ไม่ต้องติดตั้ง Flask หรือเว็บเฟรมเวิร์กเพิ่ม**
 
 ติดตั้ง dependency:
 
@@ -26,20 +28,25 @@ python -m pip install -r requirements.txt
 
 ```text
 jfet-analyzer/
+  index.html        # Static Web App entry page (เปิดได้ทันที / GitHub Pages)
   app.py            # Desktop app launcher (tkinter)
   webapp.py         # Web app launcher (stdlib http.server + matplotlib)
   transfer.py       # Transfer-only script (Step 5)
   verify.py         # Independent equation check (13 checks)
+  .github/workflows/
+    pages.yml       # Deploy Static Web App to GitHub Pages (main)
   docs/
     ideas.md
     design.md
     validation.md
     app_screenshot.png
     webapp_screenshot.png
+    webapp_static_screenshot.png
     superpowers/plans/2026-12-15-jfet-analyzer.md
   web/
-    templates/index.html   # Web App page template
-    static/style.css       # Web App styling
+    templates/index.html   # Python Web App page template
+    static/style.css       # Shared styling (Python + Static Web App)
+    static/app.js          # Static Web App logic (JS: solver, SVG chart, UI)
   src/
     units.py        # แปลงหน่วย + ตรวจค่าพารามิเตอร์
     jfet_model.py   # สมการ Shockley และ sampling กราฟ
@@ -56,6 +63,7 @@ jfet-analyzer/
     test_cli.py
     test_app_core.py
     test_web_app.py
+    test_static_web.py
     test_transfer_script.py
   outputs/
     transfer_curve.png
@@ -63,6 +71,43 @@ jfet-analyzer/
   requirements.txt
   README.md
 ```
+
+## Static Web App — HTML + CSS + JavaScript
+
+เว็บแอปแบบ static ล้วนที่คำนวณทุกอย่างในเบราว์เซอร์ (ไม่ต้องรัน Python, ไม่มี backend) — เปิดไฟล์ `index.html` ได้ทันที หรือนำขึ้นเว็บจริงบน GitHub Pages ก็ได้ หน้าตาและผลลัพธ์เหมือน Web App ตัว Python ทุกอย่าง (กราฟวาดเป็น SVG ในหน้าเว็บ):
+
+วิธีเปิดดูในเครื่อง:
+
+```powershell
+cd C:\Users\CCS\Documents\GitHub\jfet-analyzer
+# วิธีที่ 1: ดับเบิลคลิก index.html หรือเปิดไฟล์ตรง ๆ
+start index.html
+
+# วิธีที่ 2: เสิร์ฟผ่าน static server (ไม่ต้องใช้ Flask)
+python -m http.server 8000
+# แล้วเปิด http://127.0.0.1:8000/
+```
+
+สิ่งที่ Static Web App ทำได้ (เหมือนตัว Python ทุกข้อ):
+- **Input Parameters:** `IDSS`, `VP`, `VGS min`, `VGS max`, `Steps`, `VDD`, `RD`, `RS` + สลับหน่วย `mA / kΩ / V` ↔ `A / Ω / V` โดยแปลงค่าที่กรอกอัตโนมัติ (`8 → 0.008 A`, `2 kΩ → 2000 Ω`, `1 kΩ → 1000 Ω`)
+- **Transfer Characteristic:** กราฟ SVG วาดใหม่ทันที (ไม่ต้องโหลดรูป) แกน `VGS (V)` / `ID (mA)` หรือ `ID (A)` + จุด Q-point สีส้ม + กล่องสมการ
+- **DC Self-Bias Q-Point:** `IDQ`, `VGSQ`, `VDSQ`, badge `VALID` / `WARNING` + วงจร Self-Bias (SVG) ที่อัปเดตค่าตามที่กรอก
+- **แบนเนอร์สถานะสีเขียว/เหลือง, Calculation details, Input ผิดขึ้นแบนเนอร์แดง** — ข้อความและสูตรตรงกับ `src/web_app.py`
+- สูตร/อัลกอริทึมใน `web/static/app.js`: Shockley transfer, self-bias bisection solver, saturation check (`VDSQ ≥ VGSQ − VP`) และการ validate อินพุตชุดเดียวกับฝั่ง Python
+
+ไฟล์ที่เกี่ยวข้อง: `index.html`, `web/static/app.js`, `web/static/style.css` — เทสต์โครงสร้างที่ `tests/test_static_web.py`
+
+### ขึ้นเว็บจริงด้วย GitHub Pages
+
+มี workflow `.github/workflows/pages.yml` เตรียมไว้แล้ว — เปิดใช้ครั้งเดียวใน GitHub:
+1. ไปที่ repo → **Settings** → **Pages** → **Build and deployment**
+2. เลือก **Source: GitHub Actions** (ไม่ต้องเลือก branch)
+3. รอ workflow "Deploy static JFET web app to GitHub Pages" ทำงานหลัง push → เปิดเว็บที่
+   `https://thiphysinghkvtiyaphrn-hub.github.io/jfet-analyzer/`
+
+หรือทางเลือกที่ไม่ง้อ workflow: **Settings → Pages → Source: Deploy from a branch → main → / (root)** ก็เปิดเว็บได้ทันทีเช่นกัน (เพราะ `index.html` อยู่ที่ root ของ repo)
+
+![JFET Analyzer static web app](docs/webapp_static_screenshot.png)
 
 ## Web App — Python stdlib + matplotlib
 

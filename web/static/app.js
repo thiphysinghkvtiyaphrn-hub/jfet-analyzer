@@ -256,6 +256,12 @@
         errors.push(label + " is required");
         return;
       }
+      // Python's float() accepts "nan" / "inf" spellings; treat them as
+      // numeric but non-finite so the message matches the Python app.
+      if (/^[+-]?(nan|inf(inity)?)$/i.test(raw)) {
+        errors.push(label + " must be a finite number (got '" + raw + "')");
+        return;
+      }
       var number = Number(raw);
       if (Number.isNaN(number)) {
         errors.push(label + " must be a number (got '" + raw + "')");
