@@ -95,7 +95,10 @@ flowchart LR
 
 ## Design Decision
 
-*(**นักศึกษาเขียนเอง:** `Design reviewed and approved by me` พร้อมเหตุผลสั้น ๆ ที่เลือกโครงสร้างนี้ — จากนั้นจึงอนุญาตให้ AI วางแผนและเขียนโค้ด)*
+Design reviewed and approved by me
+
+เหตุผล: แยก solver กับ checker ทำให้ตรวจ J4 (ปกติ) และ J5 (Warning)
+จากรากเดียวกันได้ --units กับหน่วย mA/kΩ ตรงกับค่าที่ใบงานให้ตรวจ
 
 ---
 
