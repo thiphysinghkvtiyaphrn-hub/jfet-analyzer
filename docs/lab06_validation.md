@@ -30,7 +30,7 @@
 | EE08 | e-MOSFET | Voltage-Divider | 2.000 | 4.000 | 10.000 | 5.000 | 1.000 | 11.000 | 2.000 | VALID |
 | EE09 | e-MOSFET | Feedback | 4.000 | 4.000 | 4.000 | 4.000 | 0.000 | 4.000 | 2.000 | VALID |
 
-液中-parameter ตั้งต้นของแต่ละกรณี (ดูซ้ำได้จากปุ่ม EE01–EE09 และ `src/fet_lab06.py`):
+ค่าพารามิเตอร์ตั้งต้นของแต่ละกรณี (ดูซ้ำได้จากปุ่ม EE01–EE09 และ `src/fet_lab06.py`):
 
 - EE01: VDD 15, RD 2, RS 0, VG −2, IDSS 8, VP −4
 - EE02: VDD 15, RD 2, RS 1, IDSS 8, VP −4
@@ -105,7 +105,7 @@
 | EE08 | 2.000, 18.000 mA | 2.000 mA | 18.000 mA → VGS = −4 V ≤ VT = 2 V (cutoff / spurious quadratic root) |
 | EE09 | 4.000, 6.250 mA | 4.000 mA | 6.250 mA → VGS = −0.5 V ≤ VT = 2 V (cutoff / spurious quadratic root) |
 
-- กราฟ Transfer Characteristic ถูก clamp `ID = 0` ที่บริเวณ cutoff เสมอ ไม่ปล่อยให้เส้นโค้ง квадратติกยื่นลงไปก่อนหน้า threshold
+- กราฟ Transfer Characteristic ถูก clamp `ID = 0` ที่บริเวณ cutoff เสมอ ไม่ปล่อยให้เส้นโค้งกำลังสองยื่นลงไปก่อนหน้า threshold
 - ตรวจ EE09 ด้วยการ clamp: Q อยู่ที่ `(VGS = 4 V, ID = 4 mA)` ไม่ใช่ `(−0.5 V, 6.25 mA)`
 
 ## 5. Sensitivity และ boundary checks
@@ -238,7 +238,7 @@ RESULT: ALL CHECKS PASSED
 | 6. DC load line | กราฟ VDS–ID พร้อม Q | §8, screenshot EE02 |
 | 7. Schematic ตามอุปกรณ์/ไบอัส | SVG dynamic 9 กรณี + RG 1 MΩ | §7, screenshots |
 | 8. Live UI + หน่วย + validation | input event, unit toggle, error banner ล้างผลเดิม | §5, §6, browser checks |
-| 9. Verification/テスト | unittest 99 tests, verify 61 checks, CLI | §1, §10 |
+| 9. Verification / tests | unittest 99 tests, verify 61 checks, CLI | §1, §10 |
 | 10. เอกสาร README + validation | วิธีรัน, ผล EE01–EE09, ตัวอย่างสมการ, ภาพหน้าจอ | `README.md`, เอกสารนี้ |
 
 ## 12. ข้อจำกัด
