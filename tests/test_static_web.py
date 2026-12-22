@@ -1,3 +1,4 @@
+"""Structural tests for the Lab 06 static web app (index.html + web/static)."""
 import re
 import unittest
 from pathlib import Path
@@ -5,96 +6,110 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 INDEX = ROOT / "index.html"
 APP_JS = ROOT / "web" / "static" / "app.js"
-STYLE_CSS = ROOT / "web" / "static" / "style.css"
+LAB06_CSS = ROOT / "web" / "static" / "lab06.css"
 PAGES_WORKFLOW = ROOT / ".github" / "workflows" / "pages.yml"
 
 
 class TestStaticWebApp(unittest.TestCase):
     def test_index_links_relative_assets_and_has_no_server_placeholders(self):
         html = INDEX.read_text(encoding="utf-8")
-        self.assertIn('<link rel="stylesheet" href="web/static/style.css">', html)
+        self.assertIn('<link rel="stylesheet" href="web/static/lab06.css">', html)
         self.assertIn('<script src="web/static/app.js" defer></script>', html)
         self.assertNotIn("${", html)
-        self.assertTrue(STYLE_CSS.is_file())
+        self.assertTrue(LAB06_CSS.is_file())
         self.assertTrue(APP_JS.is_file())
 
-    def test_all_eight_inputs_present(self):
+    def test_lab06_title_and_scope_present(self):
         html = INDEX.read_text(encoding="utf-8")
-        for field in ("idss", "vp", "vgs_min", "vgs_max", "steps", "vdd", "rd", "rs"):
+        for snippet in ("Lab 06", "FET Bias", "JFET", "d-MOSFET", "e-MOSFET",
+                        "Fixed", "Self-Bias", "Divider", "Feedback", "EE01", "EE09"):
+            self.assertIn(snippet, html)
+
+    def test_all_ten_input_fields_present(self):
+        html = INDEX.read_text(encoding="utf-8")
+        for field in ("idss", "vp", "vt", "k", "vdd", "vg", "rd", "rs", "r1", "r2"):
             self.assertIn(f'id="{field}"', html)
             self.assertIn(f'name="{field}"', html)
-        self.assertEqual(html.count('type="text"'), 8)
+        self.assertEqual(html.count('type="text"'), 10)
+        self.assertIn('id="device" name="device" type="hidden"', html)
+        self.assertIn('id="bias" name="bias" type="hidden"', html)
 
-    def test_unit_tabs_are_buttons(self):
+    def test_preset_buttons_cover_ee01_to_ee09(self):
         html = INDEX.read_text(encoding="utf-8")
-        self.assertIn('data-units="ma"', html)
-        self.assertIn('data-units="si"', html)
-        tabs = re.findall(r'<button[^>]*class="mode-tab[^"]*"[^>]*data-units="(?:ma|si)"', html)
-        self.assertEqual(len(tabs), 2)
+        for i in range(1, 10):
+            self.assertIn(f'data-preset="EE0{i}"', html)
+        presets = re.findall(r'data-preset="EE0[1-9]"', html)
+        self.assertEqual(len(presets), 9)
 
-    def test_circuit_svg_and_model_box_present(self):
+    def test_device_bias_and_unit_controls_are_buttons(self):
         html = INDEX.read_text(encoding="utf-8")
-        for snippet in (
-            "ID = IDSS (1 − VGS / VP)²",
-            "VGS = −ID · RS",
-            "VDSQ ≥ VGSQ − VP",
-            'class="circuit"',
-            'id="c-vdd"',
-            'id="c-rd"',
-            'id="c-rs"',
+        for device in ("jfet", "dmosfet", "emosfet"):
+            self.assertIn(f'data-device="{device}"', html)
+        for bias in ("fixed", "self", "divider", "feedback"):
+            self.assertIn(f'data-bias="{bias}"', html)
+        for units in ("ma", "si"):
+            self.assertIn(f'data-units="{units}"', html)
+        self.assertEqual(len(re.findall(r'<button[^>]*data-device="', html)), 3)
+        self.assertEqual(len(re.findall(r'<button[^>]*data-bias="', html)), 4)
+        self.assertEqual(len(re.findall(r'<button[^>]*data-units="', html)), 2)
+
+    def test_result_graph_and_schematic_slots_exist(self):
+        html = INDEX.read_text(encoding="utf-8")
+        for slot in (
+            "error-slot", "results-body", "node-strip", "status-slot",
+            "transfer-slot", "loadline-slot", "schematic-slot", "details-slot",
+            "mode-label", "case-chip", "formula-note", "schematic-caption",
+            "transfer-hint", "loadline-hint", "eq-device", "eq-bias", "eq-check",
+            "device-legend", "analyze-form",
         ):
-            self.assertIn(snippet, html)
+            self.assertIn(f'id="{slot}"', html)
 
     def test_element_ids_used_by_script_exist_in_html(self):
         html = INDEX.read_text(encoding="utf-8")
         js = APP_JS.read_text(encoding="utf-8")
         referenced = set(re.findall(r'\$\("([a-z0-9_-]+)"\)', js))
-        referenced.add("analyze-form")  # queried with getElementById("analyze-form")
         self.assertTrue(referenced)
         ids_in_html = set(re.findall(r'id="([^"]+)"', html))
         self.assertEqual(sorted(referenced - ids_in_html), [])
 
-    def test_defaults_match_the_python_app(self):
+    def test_js_mirrors_solver_data_and_equations(self):
         js = APP_JS.read_text(encoding="utf-8")
         for snippet in (
-            'idss: "8"',
-            'vp: "-4"',
-            'vgs_min: "-4"',
-            'vgs_max: "0"',
-            'steps: "9"',
-            'vdd: "15"',
-            'rd: "2"',
-            'rs: "1"',
+            'EE01', 'EE02', 'EE03', 'EE04', 'EE05', 'EE06', 'EE07', 'EE08', 'EE09',
+            'device: "jfet", bias: "fixed"',
+            'device: "jfet", bias: "self"',
+            'device: "jfet", bias: "divider"',
+            'device: "dmosfet", bias: "fixed"',
+            'device: "dmosfet", bias: "self"',
+            'device: "dmosfet", bias: "divider"',
+            'device: "emosfet", bias: "fixed"',
+            'device: "emosfet", bias: "divider"',
+            'device: "emosfet", bias: "feedback"',
+            'ID = IDSS (1 − VGS / VP)²',
+            'ID = K (VGS − VT)²',
+            'VGS = VG − ID · RS',
+            'VGS = VDD − ID · (RD + RS)',
+            'VDSQ ≥ VGSQ − VP',
+            'VDSQ ≥ VGSQ − VT',
+            'VALID', 'CUTOFF', 'WARNING', 'OUT_OF_MODEL', 'NO_ROOT',
+            'VP must be < 0 (N-channel JFET/d-MOSFET)',
+            'VT must be > 0 (enhancement N-channel e-MOSFET)',
+            'K must be > 0',
+            'VDD must be > 0',
+            'is not supported for',
+            'must be a finite number',
+            'is required',
+            'Unknown device',
+            'Unknown bias',
+            'ID (mA)', 'ID (A)',
+            'Bias line', 'DC Drain Load Line',
         ):
             self.assertIn(snippet, js)
 
-    def test_equations_messages_and_unit_conversion_present(self):
-        js = APP_JS.read_text(encoding="utf-8")
-        for snippet in (
-            "Shockley: ID = IDSS (1 − VGS / VP)²",
-            "Self-bias line: VGS = −ID · RS",
-            "Saturation check: VDSQ ≥ VGSQ − VP",
-            "VP must be < 0 (N-channel JFET)",
-            "STATUS: VALID — Saturation OK",
-            "STATUS: WARNING — Outside saturation",
-            'label + " is required"',
-            "Steps must be an integer",
-            "has no overlap with [VP, 0]",
-            "ID (A)",
-            "ID (mA)",
-            "must be a finite number",
-            "NOTE: VGS range clamped to [",
-        ):
-            self.assertIn(snippet, js)
-        # Unit conversion factors between mA/kOhm and A/Ohm
-        self.assertIn("idss: 0.001, rd: 1000, rs: 1000", js)
-        self.assertIn("idss: 1000, rd: 0.001, rs: 0.001", js)
-
-    def test_script_uses_dom_content_loaded_fallback(self):
+    def test_js_has_no_network_calls_and_has_dom_fallback(self):
         js = APP_JS.read_text(encoding="utf-8")
         self.assertIn('document.readyState === "loading"', js)
         self.assertIn('"DOMContentLoaded"', js)
-        # Script must not depend on fetch/XHR so it also works from file://
         self.assertNotIn("fetch(", js)
         self.assertNotIn("XMLHttpRequest", js)
 
