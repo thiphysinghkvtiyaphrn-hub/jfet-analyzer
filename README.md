@@ -1,317 +1,209 @@
-# JFET Analyzer (N-channel, Shockley)
+# Lab 06 — FET Bias & Q-Point Analyzer
 
-เครื่องมือ CLI ภาษา Python สำหรับวิเคราะห์ N-channel JFET ตามแบบจำลอง Shockley:
-- สร้างตาราง/กราฟ Transfer Characteristic ($I_D$ vs $V_{GS}$)
-- คำนวณจุดทำงาน DC Self-Bias ($I_{DQ}, V_{GSQ}, V_{DSQ}$)
-- ตรวจเงื่อนไข Saturation และแจ้ง `WARNING` เมื่อแบบจำลองไม่ครอบคลุม
+[![Static Web App](https://img.shields.io/badge/Web%20App-HTML%20%2B%20CSS%20%2B%20JS-0c7c86)](#-static-web-app)
+[![Tests](https://img.shields.io/badge/tests-99%20passing-2f7d5b)](#-การทดสอบ)
+[![Verify](https://img.shields.io/badge/verify-61%2F61%20checks-2f7d5b)](#-การทดสอบ)
 
-โปรเจกต์นี้เริ่มจากขอบเขต Lab 5 (N-JFET) — ไม่รวม AC small-signal, MOSFET หรือ SPICE
-ต่อมามีการเพิ่มหน้าแอปตามคำขอ:
-- **Static Web App (HTML + CSS + JavaScript)** — เปิดได้ทันทีไม่ต้องรันเซิร์ฟเวอร์ และพร้อม deploy บน GitHub Pages — ดูหัวข้อ [Static Web App](#static-web-app--html--css--javascript)
-- **Web App (Python stdlib + matplotlib)** — ดูหัวข้อ [Web App](#web-app--python-stdlib--matplotlib)
-- **Desktop App (tkinter + matplotlib)** — ดูหัวข้อ [Desktop App (GUI)](#desktop-app-gui--tkinter--matplotlib)
+เครื่องมือวิเคราะห์ DC Q-point ของ N-channel FET สำหรับ Lab 06 (ENG29 2121) ต่อยอดจาก `jfet-analyzer` (Lab 5) รองรับ:
 
-## ข้อกำหนด
+- **FET 3 ตระกูล**: N-channel JFET, N-channel depletion-mode MOSFET (d-MOSFET), N-channel enhancement-mode MOSFET (e-MOSFET)
+- **วิธีไบอัส 4 แบบ**: Fixed Bias, Self-Bias, Voltage-Divider Bias, Drain-to-Gate Feedback Bias
+- **กรณีอ้างอิง EE01–EE09** ครบพร้อมปุ่มโหลดค่า
+- **Static Web App** เปิดได้ทันทีไม่ต้องติดตั้งอะไร ไม่มี backend/fetch ใช้ได้ทั้ง `file://`, local server และ GitHub Pages
+- **Python reference core + CLI** สำหรับตรวจสอบย้อนหลังและทำ automated tests
+- **Independent verification** 61 checks ตรวจสมการและค่าคาดหมายแยกจาก solver
 
-- Python 3.10+ (ทดสอบด้วย Python 3.12.10)
-- `matplotlib` (สำหรับพล็อตกราฟของ CLI / Desktop / Python Web App)
-- **Static Web App** ใช้แค่เว็บเบราว์เซอร์ — ไม่ต้องใช้ Python, Flask หรือติดตั้งอะไรเพิ่ม และไม่ต้องต่ออินเทอร์เน็ต
-- Web App (Python server) ใช้เฉพาะ Standard Library (`http.server`) — **ไม่ต้องติดตั้ง Flask หรือเว็บเฟรมเวิร์กเพิ่ม**
+> รายละเอียดผลตรวจสอบทั้งหมด พร้อมภาพหน้าจอ: [`docs/lab06_validation.md`](docs/lab06_validation.md)
 
-ติดตั้ง dependency:
+![Lab 06 EE02 JFET Self-Bias](docs/lab06_EE02_jfet_self.png)
 
-```powershell
-python -m pip install -r requirements.txt
+## เริ่มใช้งาน
+
+### 1) Static Web App (แนะนำ)
+
+**วิธีที่ง่ายที่สุด:** เปิดไฟล์ [`index.html`](index.html) ด้วยเบราว์เซอร์โดยตรง (double-click) — ทำงานได้แม้ออฟไลน์
+
+หรือรันผ่าน local server:
+
+```bash
+python webapp.py
+# เปิด http://127.0.0.1:8000/index.html และเปิด browser ให้อัตโนมัติ
+# ตัวเลือก: python webapp.py --port 8080 --no-browser
+
+# หรือใช้ stdlib ของ Python โดยตรง
+python -m http.server 8000
 ```
 
-## โครงสร้างโปรเจกต์
+**GitHub Pages:** workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) จะ copy `index.html` และ `web/` ไป deploy อัตโนมัติเมื่อ push ขึ้น `main`
+
+- Repository: <https://github.com/thiphysinghkvtiyaphrn-hub/jfet-analyzer>
+- Pages (หลัง deploy จาก `main`): <https://thiphysinghkvtiyaphrn-hub.github.io/jfet-analyzer/>
+
+### 2) CLI (Python reference)
+
+```bash
+python lab06.py --all                 # ตาราง EE01–EE09
+python lab06.py --case EE02           # กรณีเดียว
+python lab06.py --case EE03 --json    # JSON เต็ม (มี roots, params, notes)
+python lab06.py --case EE02 --vdd 7   # override input -> WARNING
+python lab06.py --case EE03 --units si
+python lab06.py --device emosfet --bias fixed --vt 2 --k 1 --vdd 15 --vg 4 --rd 2
+```
+
+### 3) การทดสอบ
+
+```bash
+python -m unittest discover -s tests   # 99 tests (Lab 05 + Lab 06)
+python verify_lab06.py                 # 61 independent checks -> ALL CHECKS PASSED
+```
+
+## Static Web App ใช้งานอย่างไร
+
+- **แถบ EE01–EE09** ด้านบน: คลิกเพื่อโหลดอุปกรณ์ วิธีไบอัส และค่าอินพุตของกรณีนั้นทันที
+- **FET FAMILY / BIAS METHOD / UNIT SYSTEM**: เลือกได้อิสระ; วิธีที่ไม่รองรับจะถูก disable
+  - JFET และ d-MOSFET: Fixed, Self-Bias, Voltage-Divider
+  - e-MOSFET: Fixed, Voltage-Divider, Feedback (ไม่มี Self-Bias ตามขอบเขตใบงาน)
+- **ช่องอินพุต** อัปเดตผลแบบ live ทุกครั้งที่พิมพ์ (`input` event) หรือกด **Analyze & Plot**
+  - JFET/d-MOSFET: `IDSS`, `VP`
+  - e-MOSFET: `VT`, `K`
+  - วงจร: `VDD`, `RD`, และ `VG` (Fixed) / `RS` (Self, Divider) / `R1`, `R2` (Divider)
+- **หน่วย**: สลับ `mA / kΩ / V` (K ใน mA/V²) ↔ `A / Ω / V` (K ใน A/V²) ระบบแปลงเฉพาะ `IDSS, K, RD, RS, R1, R2` ให้อัตโนมัติ ไม่แปลงแรงดัน
+- **ผลลัพธ์**: `IDQ, VGSQ, VDSQ, VG, VS, VD`, ป้ายสถานะ, node strip (`VG − VS = VGSQ`, `VD − VS = VDSQ`) และ formula note
+- **Schematic** (SVG) เปลี่ยนตามอุปกรณ์และวิธีไบอัส:
+  - JFET: ลูกศรเกตชี้เข้า channel
+  - d-MOSFET: channel ต่อเนื่อง + body arrow ต่อ source
+  - e-MOSFET: channel ขาด 3 segment + body arrow ต่อ source
+  - แสดง `RG = 1 MΩ` ทุกวงจร (`IG ≈ 0` ⇒ ไม่มี DC voltage drop) และค่า `RD, RS, R1, R2, VDD, VG` ตามอินพุต
+- **กราฟ 2 กราฟ (inline SVG, อัปเดตตามอินพุต)**
+  1. **Transfer Characteristic × Bias Line** บนแกน VGS–ID: เส้นอุปกรณ์ (clamp `ID = 0` ที่ cutoff), เส้น bias line, จุด Q
+  2. **DC Drain Load Line** บนแกน VDS–ID: `VDS = VDD − ID·(RD + RS)` พร้อมจุด Q และบริเวณ saturation/ohmic
+- **Calculation details** (กางได้): สมการที่ใช้, การแทนค่า, สมการกำลังสอง, รากทั้งหมดพร้อมเหตุผล Accept/Reject, การแทนค่า node voltages, ตรวจ saturation และ residual
+- **Validation**: ถ้าอินพุตผิดจะเห็นเฉพาะ error banner และผลลัพธ์/กราฟ/schematic เดิมถูกล้างเป็น placeholder (ไม่มี stale result)
+
+### สถานะ (Status)
+
+| Status | ความหมาย |
+|---|---|
+| `VALID` | มีรากทางกายภาพและผ่าน `VDS ≥ VGS − VP` (JFET/d-MOSFET) หรือ `VDS ≥ VGS − VT` (e-MOSFET) |
+| `CUTOFF` | `VGS ≤ VP` หรือ `VGS ≤ VT` ⇒ `ID = 0`, `VDS = VDD` |
+| `WARNING` | มีราก conducting แต่ `VDS <` threshold ⇒ อยู่นอก saturation (ohmic/triode) จึงไม่ยืนยัน model |
+| `OUT_OF_MODEL` | JFET มี `VGS > 0 V` (forward gate bias) นอกขอบเขตแบบจำลอง N-JFET — ไม่ใช่ Q-point ที่ยืนยันแล้ว |
+| `NO_ROOT` | ไม่มีรากทางกายภาพใน conducting region |
+
+ไม่มีการรายงาน `VALID` เมื่อ saturation ล้มเหลว
+
+## แบบจำลองและสมการ
+
+### Device equations
+
+| อุปกรณ์ | สมการ | เงื่อนไขอินพุต |
+|---|---|---|
+| N-channel JFET | `ID = IDSS (1 − VGS/VP)²` สำหรับ `VGS > VP`, `ID = 0` สำหรับ `VGS ≤ VP` | `IDSS > 0`, `VP < 0`; ใช้ได้เฉพาะ `VP ≤ VGS ≤ 0` (ถ้า `VGS > 0` → `OUT_OF_MODEL`) |
+| N-channel d-MOSFET | `ID = IDSS (1 − VGS/VP)²` สำหรับ `VGS > VP`, `ID = 0` สำหรับ `VGS ≤ VP` | `IDSS > 0`, `VP < 0`; อนุญาต `VGS > 0` (enhancement mode) |
+| N-channel e-MOSFET | `ID = K (VGS − VT)²` สำหรับ `VGS > VT`, `ID = 0` สำหรับ `VGS ≤ VT` | `VT > 0`, `K > 0` |
+
+### Bias relations
+
+| วิธีไบอัส | ความสัมพันธ์ | รูปแบบ `VGS = c − Reff·ID` |
+|---|---|---|
+| Fixed Bias | `VGS = VG` | `c = VG`, `Reff = 0` |
+| Self-Bias | `VGS = −ID·RS` | `c = 0`, `Reff = RS` |
+| Voltage-Divider | `VG = VDD·R2/(R1 + R2)`, `VGS = VG − ID·RS` | `c = VG`, `Reff = RS` |
+| Drain-to-Gate Feedback | `VG ≈ VD = VDD − ID·RD` (`IG ≈ 0`), `VGS = VDD − ID·(RD + RS)` | `c = VDD`, `Reff = RD + RS` (EE09: `RS = 0`, source grounded) |
+
+`RG = 1 MΩ` ไม่มีผล DC ในอุดมคติเพราะ `IG ≈ 0` จึงไม่มี voltage drop คร่อม `RG` — แสดงใน UI และ schematic ทุกวงจรเพื่ออธิบายว่าเกตถูก reference ไว้เท่านั้น
+
+### Node voltages และ saturation check
+
+```text
+VS  = ID · RS
+VD  = VDD − ID · RD
+VDS = VDD − ID · (RD + RS)
+VG  = VS + VGS
+```
+
+- JFET / d-MOSFET: saturation เมื่อ `VDS ≥ VGS − VP`
+- e-MOSFET: saturation เมื่อ `VDS ≥ VGS − VT`
+
+### การเลือกราก (root selection)
+
+1. แทน `VGS = c − Reff·ID` ลงในสมการอุปกรณ์
+2. ถ้า `c ≤ threshold` ⇒ `CUTOFF` ทันที (ไม่แก้สมการกำลังสอง)
+3. ถ้า `Reff = 0` (Fixed) ⇒ แทน `VGS = VG` โดยตรง
+4. ถ้า `Reff > 0` ⇒ แก้สมการกำลังสอง `a·ID² + b·ID + c = 0`
+   - JFET/d-MOSFET: `A = IDSS/VP²`, `B = VP − c` ⇒ `(A·Reff²)ID² + (2A·B·Reff − 1)ID + A·B² = 0`
+   - e-MOSFET: `B = c − VT` ⇒ `(K·Reff²)ID² − (2K·B·Reff + 1)ID + K·B² = 0`
+5. Reject รากที่ `ID < 0`, รากที่ `VGS ≤ threshold` (cutoff / spurious), และรากที่ JFET ให้ `VGS > 0`
+6. ตรวจ saturation ของรากที่เลือก → `VALID` หรือ `WARNING`
+
+ความสำคัญของการ clamp cutoff: ที่ EE09 ราก `ID = 6.25 mA` ให้ `VGS = −0.5 V ≤ VT` ซึ่งเป็นรากปลอมถ้าไม่ clamp — ระบบ reject รากนี้และเลือกราก `ID = 4 mA, VGS = 4 V`; ที่ EE08 ราก `18 mA` ให้ `VGS = −4 V` จึงถูก reject เหลือ `2 mA`, เช่นกัน
+
+## กรณีอ้างอิง EE01–EE09
+
+ค่าต่อไปนี้เป็นผลที่ตรวจแล้วทั้งใน Python core, static web app และ `verify_lab06.py` (หน่วย mA / kΩ / V, K ใน mA/V²)
+
+| Case | Device | Bias | IDQ (mA) | VGSQ (V) | VDSQ (V) | VG (V) | VS (V) | VD (V) | Status |
+|---|---|---|---:|---:|---:|---:|---:|---:|---|
+| EE01 | JFET | Fixed | 2.000 | −2.000 | 11.000 | −2.000 | 0.000 | 11.000 | VALID |
+| EE02 | JFET | Self-Bias | 2.000 | −2.000 | 9.000 | 0.000 | 2.000 | 11.000 | VALID |
+| EE03 | JFET | Voltage-Divider | 4.127 | −1.127 | 6.746 | 3.000 | 4.127 | 10.873 | VALID |
+| EE04 | d-MOSFET | Fixed | 12.500 | 1.000 | 8.750 | 1.000 | 0.000 | 8.750 | VALID |
+| EE05 | d-MOSFET | Self-Bias | 2.000 | −2.000 | 9.000 | 0.000 | 2.000 | 11.000 | VALID |
+| EE06 | d-MOSFET | Voltage-Divider | 11.266 | 0.747 | 7.114 | 3.000 | 2.253 | 9.367 | VALID |
+| EE07 | e-MOSFET | Fixed | 4.000 | 4.000 | 7.000 | 4.000 | 0.000 | 7.000 | VALID |
+| EE08 | e-MOSFET | Voltage-Divider | 2.000 | 4.000 | 10.000 | 5.000 | 1.000 | 11.000 | VALID |
+| EE09 | e-MOSFET | Feedback | 4.000 | 4.000 | 4.000 | 4.000 | 0.000 | 4.000 | VALID |
+
+ตัวอย่างผล sensitivity/status ที่ตรวจแล้ว (รายละเอียดทั้งหมดใน [`docs/lab06_validation.md`](docs/lab06_validation.md)):
+
+- EE02 ปรับ `RS` 0.8 → 2.312 mA / `VGS` −1.850 V / `VDS` 8.526 V (VALID); 1.2 → 1.767 mA / −2.120 V / 9.346 V (VALID)
+- EE02 ปรับ `VDD`: 10 → `VDS` 4.000 V (VALID), 8 → 2.000 V (VALID ที่ขอบ), 7 → 1.000 V (WARNING)
+- EE07 ปรับ `VG`: 1.5 หรือ 2 → CUTOFF; 3 → 1 mA (VALID); 5 → 9 mA, `VDS` −3 V (WARNING)
+- EE01 ปรับ `VG = 1` → OUT_OF_MODEL; `VG = −5` → CUTOFF
+
+## ตัวอย่างความสอดคล้องของสมการ
+
+1. **JFET — EE02 (Self-Bias)**: `ID = 8(1 − (−2)/(−4))² = 2.000 mA`, `VGS = −ID·RS = −2.000 V`,
+   `VDS = 15 − 2(2 + 1) = 9.000 V`, ตรวจ `9.000 ≥ −2 − (−4) = 2.000 V` → VALID
+2. **d-MOSFET — EE06 (Divider)**: `VG = 15×100/(400+100) = 3.000 V`, `VGS = 3 − 0.2(11.266) = 0.7468 V`,
+   `ID = 8(1 − 0.7468/(−4))² = 11.266 mA`, `VDS = 15 − 11.266(0.5 + 0.2) = 7.114 V ≥ 4.747 V` → VALID
+3. **e-MOSFET — EE09 (Feedback)**: `VGS = 12 − 2ID`, `ID = (VGS − 2)²` ⇒ `4ID² − 41ID + 100 = 0`
+   → ราก `4 mA (VGS 4 V)` หรือ `6.25 mA (VGS −0.5 V, ถูก reject)`; ตรวจ `1×(4 − 2)² = 4.000 mA`,
+   `VDS = 12 − 4(2) = 4.000 V ≥ 4 − 2 = 2.000 V` → VALID
+4. **e-MOSFET — EE08 (Divider)**: `VG = 5 V`, `VGS = 5 − 0.5ID`, `ID = 0.5(VGS − 2)²`
+   → ราก `18 mA (VGS −4 V, reject)` และ `2 mA (VGS 4 V, accept)`, `VDS = 15 − 2(2.5) = 10.000 V ≥ 2.000 V` → VALID
+
+## ไฟล์ในโปรเจกต์
 
 ```text
 jfet-analyzer/
-  index.html        # Static Web App entry page (เปิดได้ทันที / GitHub Pages)
-  app.py            # Desktop app launcher (tkinter)
-  webapp.py         # Web app launcher (stdlib http.server + matplotlib)
-  transfer.py       # Transfer-only script (Step 5)
-  verify.py         # Independent equation check (13 checks)
-  .github/workflows/
-    pages.yml       # Deploy Static Web App to GitHub Pages (main)
-  docs/
-    ideas.md
-    design.md
-    validation.md
-    app_screenshot.png
-    webapp_screenshot.png
-    webapp_static_screenshot.png
-    superpowers/plans/2026-12-15-jfet-analyzer.md
-  web/
-    templates/index.html   # Python Web App page template
-    static/style.css       # Shared styling (Python + Static Web App)
-    static/app.js          # Static Web App logic (JS: solver, SVG chart, UI)
-  src/
-    units.py        # แปลงหน่วย + ตรวจค่าพารามิเตอร์
-    jfet_model.py   # สมการ Shockley และ sampling กราฟ
-    self_bias.py    # solver (หาราก Q-point) + checker (saturation)
-    plot.py         # พล็อตกราฟ ID-VGS (PNG)
-    cli.py          # CLI entrypoint
-    app_core.py     # วิเคราะห์ inputs (ใช้ร่วมกันโดย GUI/Web)
-    gui.py          # Desktop app (tkinter)
-    web_app.py      # Web app (http.server + matplotlib Agg)
-  tests/
-    test_units.py
-    test_jfet_model.py
-    test_self_bias.py
-    test_cli.py
-    test_app_core.py
-    test_web_app.py
-    test_static_web.py
-    test_transfer_script.py
-  outputs/
-    transfer_curve.png
-    transfer_curve_idss4.png
-  requirements.txt
-  README.md
+├── index.html                    # Static Web App — Lab 06 (UI shell + preset grid + SVG slots)
+├── webapp.py                     # Local static server (stdlib, ไม่ใช้ framework)
+├── web/static/
+│   ├── lab06.css                 # Lab 06 styling (responsive)
+│   ├── app.js                    # Solver ในเบราว์เซอร์ + SVG schematic/charts + DOM wiring
+│   └── style.css                 # (legacy Lab 5 — คงไว้)
+├── src/fet_lab06.py              # Python reference core: presets, validation, units, root selection
+├── lab06.py                      # CLI (--case, --all, --json, --units, overrides)
+├── verify_lab06.py               # Independent verification 61 checks
+├── tests/
+│   ├── test_fet_lab06.py         # Solver/physics/validation/units
+│   ├── test_lab06_cli.py         # CLI + verify script
+│   ├── test_static_web.py        # Lab 06 HTML/JS/CSS structure checks
+│   └── test_*.py (Lab 5 เดิม)     # ยังคงผ่านทั้งหมด
+├── docs/
+│   ├── lab06_validation.md       # Validation report ฉบับเต็ม
+│   └── lab06_*.png               # ภาพหน้าจอหลักฐาน
+├── .github/workflows/pages.yml   # Deploy static site ไป GitHub Pages
+└── README.md
 ```
 
-## Static Web App — HTML + CSS + JavaScript
-
-เว็บแอปแบบ static ล้วนที่คำนวณทุกอย่างในเบราว์เซอร์ (ไม่ต้องรัน Python, ไม่มี backend) — เปิดไฟล์ `index.html` ได้ทันที หรือนำขึ้นเว็บจริงบน GitHub Pages ก็ได้ หน้าตาและผลลัพธ์เหมือน Web App ตัว Python ทุกอย่าง (กราฟวาดเป็น SVG ในหน้าเว็บ):
-
-วิธีเปิดดูในเครื่อง:
-
-```powershell
-cd C:\Users\CCS\Documents\GitHub\jfet-analyzer
-# วิธีที่ 1: ดับเบิลคลิก index.html หรือเปิดไฟล์ตรง ๆ
-start index.html
-
-# วิธีที่ 2: เสิร์ฟผ่าน static server (ไม่ต้องใช้ Flask)
-python -m http.server 8000
-# แล้วเปิด http://127.0.0.1:8000/
-```
-
-สิ่งที่ Static Web App ทำได้ (เหมือนตัว Python ทุกข้อ):
-- **Input Parameters:** `IDSS`, `VP`, `VGS min`, `VGS max`, `Steps`, `VDD`, `RD`, `RS` + สลับหน่วย `mA / kΩ / V` ↔ `A / Ω / V` โดยแปลงค่าที่กรอกอัตโนมัติ (`8 → 0.008 A`, `2 kΩ → 2000 Ω`, `1 kΩ → 1000 Ω`)
-- **Transfer Characteristic:** กราฟ SVG วาดใหม่ทันที (ไม่ต้องโหลดรูป) แกน `VGS (V)` / `ID (mA)` หรือ `ID (A)` + จุด Q-point สีส้ม + กล่องสมการ
-- **DC Self-Bias Q-Point:** `IDQ`, `VGSQ`, `VDSQ`, badge `VALID` / `WARNING` + วงจร Self-Bias (SVG) ที่อัปเดตค่าตามที่กรอก
-- **แบนเนอร์สถานะสีเขียว/เหลือง, Calculation details, Input ผิดขึ้นแบนเนอร์แดง** — ข้อความและสูตรตรงกับ `src/web_app.py`
-- สูตร/อัลกอริทึมใน `web/static/app.js`: Shockley transfer, self-bias bisection solver, saturation check (`VDSQ ≥ VGSQ − VP`) และการ validate อินพุตชุดเดียวกับฝั่ง Python
-
-ไฟล์ที่เกี่ยวข้อง: `index.html`, `web/static/app.js`, `web/static/style.css` — เทสต์โครงสร้างที่ `tests/test_static_web.py`
-
-### ขึ้นเว็บจริงด้วย GitHub Pages
-
-มี workflow `.github/workflows/pages.yml` เตรียมไว้แล้ว — เปิดใช้ครั้งเดียวใน GitHub:
-1. ไปที่ repo → **Settings** → **Pages** → **Build and deployment**
-2. เลือก **Source: GitHub Actions** (ไม่ต้องเลือก branch)
-3. รอ workflow "Deploy static JFET web app to GitHub Pages" ทำงานหลัง push → เปิดเว็บที่
-   `https://thiphysinghkvtiyaphrn-hub.github.io/jfet-analyzer/`
-
-หรือทางเลือกที่ไม่ง้อ workflow: **Settings → Pages → Source: Deploy from a branch → main → / (root)** ก็เปิดเว็บได้ทันทีเช่นกัน (เพราะ `index.html` อยู่ที่ root ของ repo)
-
-![JFET Analyzer static web app](docs/webapp_static_screenshot.png)
-
-## Web App — Python stdlib + matplotlib
-
-หน้าเว็บแอปสำหรับกรอกค่า ดูกราฟ Transfer Characteristic และผล Q-point ในหน้าเดียว (ใช้สำหรับสาธิต/แคปส่งงาน) — ดีไซน์เดียวกับ Lab 03 BJT DC Bias Web App แต่ไม่ต้องใช้ Flask:
-
-```powershell
-cd C:\Users\CCS\Documents\GitHub\jfet-analyzer
-python webapp.py
-```
-
-เปิดเบราว์เซอร์อัตโนมัติที่ `http://127.0.0.1:5000/` (หยุดด้วย `Ctrl+C`) หรือกำหนดเอง:
-
-```powershell
-python webapp.py --port 8080 --no-browser
-```
-
-สิ่งที่หน้าเว็บทำ:
-- **Input Parameters (ซ้าย):** ช่อง `IDSS`, `VP`, `VGS min`, `VGS max`, `Steps`, `VDD`, `RD`, `RS` + แท็บหน่วย `mA / kΩ / V` หรือ `A / Ω / V`
-  - **สลับหน่วยได้ทันที:** คลิกแท็บอีกหน่วย ระบบจะแปลงค่าที่กรอกอยู่ให้อัตโนมัติ (เช่น `8 mA → 0.008 A`, `2 kΩ → 2000 Ω`, `1 kΩ → 1000 Ω`) แล้วคำนวณใหม่ทันที — แกนกราฟเปลี่ยนเป็น `ID (A)` และผลลัพธ์เป็น `0.002000 A`; คลิกกลับก็แปลงกลับเป็น `8 mA / 2 kΩ / 1 kΩ`
-- **Transfer Characteristic (กลาง):** กราฟ PNG จาก matplotlib (Agg) ฝังในหน้า พร้อมแกน `VGS (V)` / `ID (mA)` (หรือ `ID (A)` ในโหมด SI) และจุด Q-point สีส้ม + แสดงสมการ Shockley/self-bias/saturation
-- **DC Self-Bias Q-Point (ขวา):** `IDQ`, `VGSQ`, `VDSQ`, `STATUS` (badge เขียว `VALID` / เหลือง `WARNING`) + วงจร Self-Bias (SVG) ที่แสดงค่าที่กรอก
-- **แบนเนอร์สถานะ:** `STATUS: VALID — Saturation OK` (เขียว) หรือ `STATUS: WARNING — Outside saturation` (เหลือง) พร้อมเงื่อนไข `VDSQ ≥ VGSQ − VP`
-- **Calculation details:** กดเปิดดูการแทนค่า/ตรวจ saturation และตารางจุด Transfer ทั้งหมด
-- **Input ผิด** (เช่น `VP = 4`, `IDSS = abc`, ช่วง VGS ไม่ทับ `[VP, 0]`): แบนเนอร์แดง `Invalid input` บอกสาเหตุทุกข้อ, คงค่าที่กรอกไว้, ไม่มีกราฟ/ผลลัพธ์
-
-ทดสอบอัตโนมัติของ Web App: `tests/test_web_app.py` (ทดสอบทั้ง logic, การ render หน้า และ HTTP server จริง)
-
-ไฟล์ที่เกี่ยวข้อง: `webapp.py` (launcher), `src/web_app.py` (HTTP handler + render + plot PNG), `web/templates/index.html`, `web/static/style.css` — เรียกใช้ `src/app_core.py` และโมดูลหลักเดิมทั้งหมด ไม่มีการแก้ physics
-
-![JFET Analyzer web app](docs/webapp_screenshot.png)
-
-### VGS min / VGS max คืออะไร?
-
-`VGS min` และ `VGS max` คือ **ขอบซ้าย–ขวาของแกน VGS ที่จะใช้วาดกราฟ Transfer Characteristic** (คนละช่องกัน):
-
-| ช่อง | ความหมาย | ตัวอย่าง |
-|---|---|---|
-| `VGS min` | ค่า VGS ต่ำสุด (อยู่ซ้ายสุดของกราฟ, ค่าลบมากกว่า) = จุดเริ่มต้นของเส้นโค้ง | `-4` |
-| `VGS max` | ค่า VGS สูงสุด (อยู่ขวาสุดของกราฟ, ใกล้ 0) = จุดสิ้นสุดของเส้นโค้ง | `0` |
-| `Steps` | จำนวนจุดข้อมูลที่พล็อตจาก `VGS min` ไป `VGS max` (รวมปลายทั้งสอง) | `9` |
-
-- กรอก **`VGS min` ที่ช่องแรก** และ **`VGS max` ที่ช่องที่สอง** — ค่าเริ่มต้น `VGS min = -4`, `VGS max = 0` วาดกราฟตั้งแต่ `-4 V` ถึง `0 V`
-- ต้องมี `VGS min ≤ VGS max` และช่วงต้องทับกับช่วงที่สมการ Shockley ใช้ได้ `[VP, 0]`; ถ้ากรอกสลับกัน (เช่น min = 0, max = -4) จะขึ้น error `no overlap with [VP, 0]`
-- ถ้าเว้น `VGS min` ว่างไว้ = เริ่มที่ `VP`; ถ้า `VGS max` เกิน `0` จะถูก clamp เป็น `0` พร้อมข้อความ `NOTE`
-- ตัวอย่าง: อยากดูเฉพาะช่วง `-3 V` ถึง `-1 V` → ใส่ `VGS min = -3`, `VGS max = -1`, `Steps = 9` (ได้ 9 จุดจาก -3 ถึง -1 V) — Q-point ยังคำนวณจาก `VDD, RD, RS` เหมือนเดิม
-- ค่า `VGS min/max` เป็นแรงดัน หน่วยเป็น **V** เสมอ ทั้งโหมด `mA / kΩ / V` และ `A / Ω / V` (โหมด SI เปลี่ยนเฉพาะ `IDSS` เป็น A และ `RD, RS` เป็น Ω)
-
-## Desktop App (GUI) — tkinter + matplotlib
-
-เปิดแอปหน้าต่างสำหรับกรอกค่าและดูกราฟ/ผล Q-point ได้ทันที (ไม่ใช้เว็บ; ใช้ `tkinter` ที่มากับ Python ไม่ต้องติดตั้งเพิ่ม):
-
-```powershell
-cd C:\Users\CCS\Documents\GitHub\jfet-analyzer
-python app.py
-```
-
-สิ่งที่แอปทำ:
-- ช่องกรอก: `IDSS`, `VP (V)`, `VGS min`, `VGS max`, `Steps`, `VDD (V)`, `RD`, `RS` + เลือกหน่วย `mA / kΩ / V` หรือ `A / Ω / V` (เปลี่ยนหน่วยแล้วค่า `IDSS`, `RD`, `RS` ถูกแปลงอัตโนมัติและวิเคราะห์ใหม่ทันที)
-- ปุ่ม **Analyze & Plot** → วาดกราฟ `ID (mA)` vs `VGS (V)` (หรือ `ID (A)` เมื่อเลือก SI) พร้อมจุด Q-point บนแกนเดียวกัน
-- แสดง `IDQ`, `VGSQ`, `VDSQ`, `STATUS: VALID` (เขียว) หรือ `STATUS: WARNING` (แดง) + ข้อความอธิบาย
-- ปุ่ม **Save PNG…** บันทึกกราฟ และ **Reset** กลับค่าเริ่มต้น (J4: 8 mA, −4 V, 15 V, 2 kΩ, 1 kΩ)
-- ค่าผิด (เช่น `VP >= 0`, `IDSS <= 0`, ช่วง VGS ไม่ทับ `[VP, 0]`) → กล่อง Error ไม่คำนวณต่อ
-
-ไฟล์ที่เกี่ยวข้อง: `app.py` (launcher), `src/gui.py` (หน้าต่าง tkinter), `src/app_core.py` (ฟังก์ชันวิเคราะห์ที่ไม่ผูกกับ GUI), `tests/test_app_core.py`
-
-![JFET Analyzer desktop app](docs/app_screenshot.png)
-
-## วิธีรัน
-
-รันจากโฟลเดอร์โปรเจกต์ (`jfet-analyzer/`):
-
-### 1) Transfer curve (ค่าเริ่มต้น J1–J3)
-
-```powershell
-python -m src.cli --idss 8 --vp -4 --vgs-min -4 --vgs-max 0 --steps 9 --plot --out outputs/transfer_curve.png
-```
-
-หรือรันเฉพาะ transfer part ด้วยสคริปต์เล็ก ๆ `transfer.py` (ไม่แตะ self-bias):
-
-```powershell
-python transfer.py --idss 8 --vp -4 --vgs-min -4 --vgs-max 0 --steps 9 --out outputs/transfer_curve.png
-```
-
-### 2) Self-bias ปกติ (J4 — VALID)
-
-```powershell
-python -m src.cli --idss 8 --vp -4 --vdd 15 --rd 2 --rs 1
-```
-
-ผลที่คาดหวัง:
-
-```text
-IDQ = 2.000 mA
-VGSQ = -2.000 V
-VDSQ = 9.000 V
-STATUS: VALID
-```
-
-### 3) Self-bias นอก Saturation (J5 — WARNING)
-
-```powershell
-python -m src.cli --idss 8 --vp -4 --vdd 6 --rd 2 --rs 1
-```
-
-ผลที่คาดหวัง:
-
-```text
-VDSQ = 0.000 V
-STATUS: WARNING
-WARNING: Q-point is outside saturation: VDSQ = 0.000 V < VGS - VP = 2.000 V. ...
-```
-
-### 4) เลือกระบบหน่วย SI
-
-```powershell
-python -m src.cli --units si --idss 0.008 --vp -4 --vdd 15 --rd 2000 --rs 1000
-```
-
-(`--units si` รับ $I_{DSS}$ เป็น A และ $R_D,R_S$ เป็น $\Omega$ แล้วแปลงภายในเป็น mA/kΩ/V)
-
-## DC Self-Bias — ขั้นตอนการทำงาน (Step by Step)
-
-วงจร self-bias: ขาเกตต่อกราวด์ผ่าน $R_G$ และกระแสเกต $I_G \approx 0$ ดังนั้นแรงดันตกคร่อม $R_G$ เป็น 0 V และได้
-
-$$V_{GS} = -I_D R_S$$
-
-ขั้นตอนในโปรแกรม (`src/self_bias.py` + `src/cli.py`):
-
-1. **รับค่าและตรวจสอบ** — `VDD` (V), `RD` (kΩ), `RS` (kΩ), `IDSS` (mA), `VP` (V, ต้อง `< 0`); ถ้า `IDSS <= 0`, `VP >= 0`, `RD < 0` หรือ `RS < 0` → `ERROR` ทาง stderr + exit code 2
-2. **แทนวงจรลงในสมการ Shockley** — $I_D = I_{DSS}\left(1-\frac{V_{GS}}{V_P}\right)^2$ และ $V_{GS} = -I_D R_S$ ทำให้ได้สมการกำลังสองในตัวแปร $I_D$
-3. **หารากทางฟิสิกส์** — มองหา $I_D \in [0, \min(I_{DSS}, |V_P|/R_S)]$ ที่ทำให้ $g(I_D) = I_{DSS}\left(1-\frac{-I_D R_S}{V_P}\right)^2 - I_D = 0$ ด้วย bisection; ช่วงนี้สมนัยกับ $V_P \le V_{GS} \le 0$ จึงตัดรากที่อยู่นอกช่วงทิ้งอัตโนมัติ (เช่น J4 มีสองราก 8 mA และ 2 mA → เลือก 2 mA)
-4. **คำนวณจุดทำงาน** — $I_{DQ}$ (mA), $V_{GSQ} = -I_{DQ}R_S$ (V), $V_{DSQ} = V_{DD} - I_{DQ}(R_D + R_S)$ (V)
-5. **ตรวจ Saturation** — ต้องได้ $V_{DSQ} \ge V_{GSQ} - V_P$; ถ้าผ่าน → `STATUS: VALID`; ถ้าไม่ผ่าน → `STATUS: WARNING` พร้อมข้อความบอกค่า $V_{DSQ}$ เทียบค่า $V_{GS} - V_P$ (ไม่รายงานเป็น Q-point ที่เชื่อถือได้)
-
-ตัวอย่างการแทนค่า (J4: $V_{DD}=15\text{ V}, R_D=2\text{ k}\Omega, R_S=1\text{ k}\Omega, I_{DSS}=8\text{ mA}, V_P=-4\text{ V}$):
-
-- $V_{GS} = -I_D(1) = -I_D$
-- $I_D = 8(1 - (-I_D)/(-4))^2 = 8(1 - I_D/4)^2 \Rightarrow I_D^2 - 10I_D + 16 = 0 \Rightarrow I_D = 8 \text{ หรือ } 2\text{ mA}$
-- $I_D = 8\text{ mA} \Rightarrow V_{GS} = -8\text{ V}$ (อยู่นอกช่วง $[-4,0]$ → ตัดทิ้ง), $I_D = 2\text{ mA} \Rightarrow V_{GS} = -2\text{ V}$ ✓
-- $V_{DSQ} = 15 - 2(2+1) = 9\text{ V}$; ตรวจ $9 \ge (-2)-(-4) = 2$ → `VALID`
-
-กรณี J5 เปลี่ยนเป็น $V_{DD}=6\text{ V}$: $V_{DSQ} = 6 - 6 = 0\text{ V} < 2\text{ V}$ → `WARNING`
-
-### หน่วย (สรุป)
-
-- ภายในใช้ **mA / kΩ / V** → $I_D(\text{mA}) \times R(\text{k}\Omega) = V(\text{V})$ ไม่ต้องแปลงเพิ่ม
-- `--units ma` (ค่าเริ่มต้น): `IDSS` = mA, `RD`/`RS` = kΩ, `VDD`/`VP` = V
-- `--units si`: `IDSS` = A, `RD`/`RS` = Ω (โปรแกรมแปลงเป็น mA/kΩ ตอนรับ และแปลงกลับตอนแสดงผล/กราฟ)
-
-### คำสั่งรันที่แน่นอน (Self-Bias)
-
-```powershell
-cd C:\Users\CCS\Documents\GitHub\jfet-analyzer
-python -m src.cli --idss 8 --vp -4 --vdd 15 --rd 2 --rs 1    # J4 → STATUS: VALID
-python -m src.cli --idss 8 --vp -4 --vdd 6  --rd 2 --rs 1    # J5 → STATUS: WARNING
-```
-
-(ถ้าเครื่องนี้ยังไม่รู้จักคำสั่ง `python` ให้ใช้ `& "C:\Users\CCS\AppData\Local\Programs\Python\Python312\python.exe" -m src.cli ...` แทน)
-
-## ตัวเลือก CLI
-
-| Flag | ความหมาย | ค่าเริ่มต้น |
-|---|---|---|
-| `--idss` | $I_{DSS}$ (mA หรือ A ตาม `--units`) | `8` |
-| `--vp` | $V_P$ (V), ต้อง `< 0` | `-4` |
-| `--vgs-min` / `--vgs-max` | ช่วง $V_{GS}$ สำหรับกราฟ (V) | `VP` ถึง `0` |
-| `--steps` | จำนวนจุดกราฟ (รวมปลายทาง) | `9` |
-| `--vdd` | $V_{DD}$ (V) | `15` |
-| `--rd` / `--rs` | $R_D, R_S$ (kΩ หรือ Ω ตาม `--units`) | `2`, `1` |
-| `--units` | `ma` (mA,kΩ,V) หรือ `si` (A,Ω,V) | `ma` |
-| `--plot` | บันทึกกราฟ PNG | off |
-| `--out` | path ไฟล์กราฟ | `outputs/transfer_curve.png` |
-
-## กฎหน่วยและข้อจำกัดแบบจำลอง
-
-- หน่วยภายในของโปรแกรมคือ **mA / kΩ / V** (คูณกันได้ตรงหน่วย เช่น $I$(mA) × $R$(kΩ) = $V$(V))
-- N-channel JFET เท่านั้น: ต้องมี $V_P < 0$, $I_{DSS} > 0$, $R_D \ge 0$, $R_S \ge 0$
-- ช่วงที่สมการ Shockley ใช้ได้: $V_P \le V_{GS} \le 0$
-  - $V_{GS} <= V_P$ (cutoff): $I_D = 0$
-  - $V_{GS} > 0$: ปฏิเสธ (นอกขอบเขต Lab 5)
-- ช่วงกราฟจะถูก clamp ให้อยู่ใน $[V_P, 0]$ พร้อมแจ้งถ้าผู้ใช้ระบุเกิน
-- Self-bias solver เลือกเฉพาะรากที่อยู่ในช่วงทางฟิสิกส์ $V_P \le V_{GSQ} \le 0$
-- ตรวจ Saturation: $V_{DSQ} \ge V_{GSQ} - V_P$; ถ้าไม่ผ่านจะแสดง `WARNING` (ไม่อ้างว่าเป็น Q-point ที่เชื่อถือได้)
-
-## การทดสอบ
-
-```powershell
-python -m unittest discover -s tests -v
-```
-
-ตรวจผลที่โปรแกรมคำนวณเทียบกับสมการโดยตรง (ทุกเคส J1–J6 + หน่วย SI) ด้วยสคริปต์ `verify.py`:
-
-```powershell
-python verify.py
-```
-
-ผลที่คาดหวัง: `Total: 13 checks | PASS: 13 | FAIL: 0` → `RESULT: ALL CHECKS PASSED` (exit code 0) — สคริปต์คำนวณค่าคาดหวังเองจากสมการ Shockley และสูตรกำลังสองปิด (ไม่ใช้ solver/bisection เดียวกับโปรแกรม) แล้วเทียบกับผลจริงรวมถึงเรียก CLI จริง
-
-ดูหลักฐานการตรวจและการแทนค่าด้วยมือใน [`docs/validation.md`](docs/validation.md)
-
-## คำถามทบทวนก่อนส่ง (Self-review)
-
-1. **อะไรที่คิดเองก่อนใช้ AI?** — แนวคิดและขอบเขตใน `docs/ideas.md` หัวข้อ Before AI (ผู้ใช้, ปัญหา, Inputs/Outputs, ข้อจำกัดวงจร) และ My Scope; AI ช่วย review และสร้างโค้ดตาม Design ที่อนุมัติแล้ว
-2. **ฟังก์ชัน Python ใดรับพารามิเตอร์ JFET และคืนอะไร?** — `transfer_current(idss, vp, vgs) -> ID (mA)`; `transfer_curve(idss, vp, vgs_min, vgs_max, steps) -> [(VGS, ID), ...]`; `solve_q_point(vdd, rd, rs, idss, vp) -> (IDQ, VGSQ)`; `check_operating_region(...) -> {"vdsq", "status", "message"}`
-3. **ทำไมใช้สมการ Shockley ไม่ได้ในทุกสภาวะ?** — ใช้ได้เฉพาะช่วง `VP <= VGS <= 0` และเมื่อ `VDS >= VGS - VP` (Saturation); ถ้า `VDS` ต่ำกว่านั้นเป็น Ohmic, ถ้า `VGS > 0` เป็น forward gate bias → นอกขอบเขต (J5 ได้ WARNING, J6 ถูก reject)
-4. **รู้ได้อย่างไรว่าคำตอบ Self-Bias เป็น Physical Root?** — แทน `VGS = -ID*RS` ใน Shockley แล้วแก้สมการ; รากต้องให้ `VP <= VGS <= 0` เช่น J4 มีราก 8 mA (`VGS=-8 V` นอกช่วง → ตัด) และ 2 mA (`VGS=-2 V` อยู่ในช่วง → เลือก)
-5. **Acceptance Criteria ข้อไหนตรวจได้จากหลักฐานใด?** — AC-01/02/03 → `tests/test_jfet_model.py` + ตาราง J1–J3 ใน `docs/validation.md`; AC-04 → `tests/test_self_bias.py`, `tests/test_cli.py` + J4; AC-05 → J5 (`STATUS: WARNING`) + J6 (input ผิด); สรุปอิสระใน `verify.py` (13/13 PASS)
+> หมายเหตุ: โค้ด Lab 5 เดิม (`src/jfet_model.py`, `src/self_bias.py`, `src/web_app.py`, `web/templates/index.html`, `web/static/style.css`, desktop/GUI เดิม ฯลฯ) ถูกเก็บไว้และยังผ่าน unittest เดิม; `webapp.py` ถูกปรับให้เสิร์ฟ static Lab 06 app
+
+## ข้อจำกัด
+
+- วิเคราะห์เฉพาะ DC bias/Q-point ไม่มี AC small-signal, temperature effects, P-channel หรือ SPICE
+- ใช้แบบจำลอง Shockley กับ d-MOSFET ต่อเนื่องทั้ง depletion (`VGS < 0`) และ enhancement (`VGS > 0`) ตามขอบเขตใบงาน
+- JFET ไม่รองรับ forward gate bias (`VGS > 0`) → `OUT_OF_MODEL`
+- Feedback bias ในขอบเขตนี้เป็นของ e-MOSFET (source grounded, `RS = 0`); JFET/d-MOSFET + Feedback ถูก reject
+- e-MOSFET Self-Bias ไม่อยู่ในขอบเขต EE01–EE09 และถูก disable ใน UI
